@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 public class ScoreManager : MonoBehaviour
@@ -7,6 +8,7 @@ public class ScoreManager : MonoBehaviour
     /// </summary>
     [SerializeField,Header("総スコア")]int _totalScore;
     [SerializeField,Header("なかったら入れて")] SoulManager _soulManager;
+    [SerializeField, Header("現在スコアUI（テスト用）")] TextMeshProUGUI _text;
     public int TotalScore => _totalScore;
     private void OnEnable()
     {
@@ -19,6 +21,7 @@ public class ScoreManager : MonoBehaviour
     private void AddScore(int amount)
     {
         _totalScore = Mathf.Clamp(_totalScore + amount, 0, 9999);
+        _text.text = _totalScore.ToString("0000");
     }
     /// <summary>
     /// スコアを0に初期化

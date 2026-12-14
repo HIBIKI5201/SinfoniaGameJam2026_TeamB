@@ -9,10 +9,10 @@ public class SoulManager : MonoBehaviour
     /// <summary>
     /// 現在スコア（残弾数）
     /// </summary>
-   [SerializeField, Header("現在スコア（残弾数）")] int _currentSoul;
+   [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
     public int CurrentSoul => _currentSoul;
 
-    [SerializeField, Header("現在スコアUI（テスト用）")] TextMeshPro _text;
+    [SerializeField, Header("現在スコアUI（テスト用）")] TextMeshProUGUI _text;
     /// <summary>
     /// スコア超過時の割引き倍率
     /// </summary>
@@ -30,23 +30,30 @@ public class SoulManager : MonoBehaviour
     /// 契約更新時通知
     /// </summary>
     public event System.Action<int> OnSoulChanged;
+    private void Awake()
+    {
+        Initialize();
+    }
     /// <summary>
     /// 魂を追加する際に呼び出すメソッド
     /// </summary>
     /// <param name="amount">獲得魂量</param>
     public void AddSoul(int amount)
     {
-        _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
-        if (amount >= 1)
+        if(TryConsumeSoul(amount))
         {
-            //獲得時
-            OnSoulAcquired?.Invoke(amount);
-            OnSoulChanged?.Invoke(_currentSoul);
-        }
-        else
-        {
-            //消費時
-            OnSoulChanged?.Invoke(_currentSoul);
+            _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
+            if (amount >= 1)
+            {
+                //獲得時
+                OnSoulAcquired?.Invoke(amount);
+                OnSoulChanged?.Invoke(_currentSoul);
+            }
+            else
+            {
+                //消費時
+                OnSoulChanged?.Invoke(_currentSoul);
+            }
         }
         //テスト
         _text.text = _currentSoul.ToString("0000");
@@ -58,7 +65,7 @@ public class SoulManager : MonoBehaviour
     public bool TryConsumeSoul(int cost)
     {
         //指定の値魂を渡せればtrue、渡せなければfalse
-        if(CurrentSoul >= cost)
+        if(_currentSoul + cost >= 1)
             return true;
         else
             return false;
@@ -66,7 +73,7 @@ public class SoulManager : MonoBehaviour
     public bool TryPayContract(int cost, float remainingRate)
     {
         //保持量を判定し、成功時のみ必要量の消費と残存倍率の適用をまとめて行う
-        if (CurrentSoul >= cost)
+        if (_currentSoul + cost >= 1)
         {
             AddSoul(-cost);
             MultiPilerSoul(remainingRate);

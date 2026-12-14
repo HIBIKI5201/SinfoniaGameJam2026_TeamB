@@ -10,6 +10,7 @@ public class SoulSpawner : MonoBehaviour
     [SerializeField,Header("魂")]GameObject _soul;
     Transform Absorption => _absorption;
 
+
     public void Initialize(Transform lantern)
     {
         _absorption = lantern;
