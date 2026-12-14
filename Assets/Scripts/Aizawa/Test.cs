@@ -13,4 +13,12 @@ public class Test : MonoBehaviour
     {
         piece.Connect(to, from);
     }
+
+    public void TestGetConnectable()
+    {
+        foreach(var a in piece.GetConnections(PieceConnection.None))
+        {
+            Debug.Log(a);
+        }
+    }
 }
