@@ -26,7 +26,7 @@ public class MapPiece : MonoBehaviour
     {
         if(_connections.All.Contains(connection))
         {
-            return _connections.All.Where(c => c == connection).Select((_, i) => (Direction)i).ToArray();
+            return _connections.All.Select((x, i) => (x, (Direction)i)).Where(c => c.x == connection).Select(c => c.Item2).ToArray();
         }
         
         return null;
@@ -44,7 +44,7 @@ public class MapPiece : MonoBehaviour
 
         perentI = (perentI + 2) % 4;
         var rotValue = perentI - ownI;
-        _direction = (Direction)rotValue;
+        _direction = (Direction)((rotValue + 4) % 4);
 
         var rot = transform.localEulerAngles;
         rot.z = rotValue * -90;
