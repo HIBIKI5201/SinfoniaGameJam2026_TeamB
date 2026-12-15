@@ -3,15 +3,7 @@ using UnityEngine.Rendering;
 
 public class SoulMovement : MonoBehaviour
 {
-    /// <summary>
-    /// 魂の速さ
-    /// </summary>
-    [SerializeField,Header("速さ")] float _speed;
-    [SerializeField, Header("魂スクリプト")] Soul _soul;
-    /// <summary>
-    /// 吸い込まれる目的地
-    /// </summary>
-    Transform _absorption;
+    [SerializeField, Header("入ってなかったら入れる")] Soul _soul;
     private void Update()
     {
         SoulChase();
@@ -22,21 +14,21 @@ public class SoulMovement : MonoBehaviour
     /// <param name="lanternTransform">目的地</param>
     public void Initialize(Transform lanternTransform)
     {
-        _absorption = lanternTransform;
+        //_soul.Absorption = lanternTransform;
     }
     /// <summary>
     /// 魂を追従する処理
     /// </summary>
     public void SoulChase()
     {
-        float distance = Vector3.Distance(transform.position, _absorption.position);
-        if(distance >= 1)
-        {
-            transform.position = Vector3.MoveTowards(transform.position, _absorption.position, _speed * Time.deltaTime);
-        }
-        else
-        {
-            _soul.Disabled();
-        }
+        //float distance = Vector3.Distance(transform.position, _soul._absorption.position);
+        //if(distance >= 1)
+        //{
+        //    transform.position = Vector3.MoveTowards(transform.position, _absorption.position, _soul.Speed * Time.deltaTime);
+        //}
+        //else
+        //{
+        //    _soul.Disabled();
+        //}
     }
 }
