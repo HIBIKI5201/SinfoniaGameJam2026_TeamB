@@ -22,4 +22,6 @@ public enum TagsEnum : int
     Player = 1 << 6,
     /// <summary> GameControllerを表す。 </summary>
     GameController = 1 << 7,
+    /// <summary> Bulletを表す。 </summary>
+    Bullet = 1 << 8,
 }

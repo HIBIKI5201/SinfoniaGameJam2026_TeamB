@@ -1,24 +1,95 @@
+using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
-using static UnityEngine.UI.Image;
 
 public class EnemyMovement : MonoBehaviour
 {
-    [SerializeField, Header("敵データ")] EnemyData _enemyData;
-    [SerializeField, Header("入ってなかったら入れる")]Rigidbody2D _rb;
-    [SerializeField, Header("入ってなかったら入れる")] SpriteRenderer _spriteRenderer;
-    [SerializeField, Header("追跡位置")] Transform _chasePosition;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    /// <summary>
+    /// EnemyStateがPlayerChaseのときに追跡する位置
+    /// </summary>
+    [SerializeField, Header("追跡位置")]
+    Transform _chasePosition;
+    [SerializeField, Header("入ってなかったら入れる")]
+    EnemyData _enemyData;
+    [SerializeField, Header("入ってなかったら入れる")]
+    Rigidbody2D _rb;
+    [SerializeField, Header("入ってなかったら入れる")] 
+    SpriteRenderer _spriteRenderer;
 
-    // Update is called once per frame
+    /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
+    ///レイキャストの線の方向に使う</summary>
+    float _dirX => _spriteRenderer.flipX ? -1f : 1f;
+
     void Update()
     {
-        ChaseMove();
+        StateToMove();
     }
+
+    /// <summary>
+    /// 目的地設定
+    /// </summary>
+    /// <param name="chasePosition">設定したい目的地</param>
+    public void SetChasePosition(Transform chasePosition)
+    {
+        _chasePosition = chasePosition;
+    }
+
+    /// <summary>
+    ///敵の眼下にレイキャストを飛ばして落とし穴があったら反転する
+    /// </summary>
+    public void RayCastFlip()
+    {
+        Vector2 dir = new Vector2(_dirX, -1f).normalized;
+        Ray2D ray = new Ray2D(transform.position, dir * 5);
+        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5);
+        Debug.DrawLine(ray.origin, hit.point, Color.red);
+        if (hit.collider == null)
+        {
+            FlipX();
+        }
+    }
+
+    /// <summary>
+    ///敵の正面にレイキャストを飛ばして壁があったら反転する
+    /// </summary>
+    public void HorizontalRayCastFlip()
+    {
+        Vector2 dir = new Vector2(_dirX, 0).normalized;
+        Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
+        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f);
+        Debug.DrawLine(ray.origin, hit.point, Color.blue);
+        if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+        {
+            FlipX();
+        }
+    }
+
+    /// <summary>
+    /// ステートによって動きを変える
+    /// </summary>
+    public void StateToMove()
+    {
+        if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.DisActive)
+        {
+            //何もしない
+        }
+        else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.PlayerChase)
+        {
+            //目的地に向かって移動する
+            ChaseMove();
+        }
+        else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.Move)
+        {
+            //徘徊する
+            RayCastFlip();
+            HorizontalRayCastFlip();
+            NomalMove();
+        }
+    }
+
+    /// <summary>
+    ///　落とし穴あったら引き返す
+    /// </summary>
     public void NomalMove()
     {
         if(_spriteRenderer.flipX == false)
@@ -30,6 +101,10 @@ public class EnemyMovement : MonoBehaviour
             _rb.linearVelocityX = -_enemyData.CurrentSpeed;
         }
     }
+
+    /// <summary>
+    ///　_chasePositionに向かってx座標で向かう
+    /// </summary>
     public void ChaseMove()
     {
         if (_chasePosition.position.x > transform.position.x)
@@ -43,19 +118,20 @@ public class EnemyMovement : MonoBehaviour
             _spriteRenderer.flipX = true;
         }
     }
-    public void RayCastFlip()
-    {
-        Ray2D ray = new Ray2D(transform.position, Vector2.right + Vector2.up * -1);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 1f);
-        Debug.DrawLine(ray.origin, hit.point, Color.red);
-        if (hit.collider == null)
-        {
-            // 当たったときの処理
-            FlipX();
-        }
-    }
+
+    /// <summary>
+    /// 立ち絵を反転させる
+    /// </summary>
     public void FlipX()
     {
         _spriteRenderer.flipX = !_spriteRenderer.flipX;
+    }
+
+    /// <summary>
+    /// ジャンプするメソッド
+    /// </summary>
+    public void Jump()
+    {
+        _rb.AddForce(Vector2.up * 10, ForceMode2D.Impulse);
     }
 }
