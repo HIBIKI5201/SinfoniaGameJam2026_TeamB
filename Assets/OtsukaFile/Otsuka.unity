@@ -155,7 +155,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -365, y: -151.8}
+  m_AnchoredPosition: {x: -365, y: -213}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &96030016
@@ -204,7 +204,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 355859598}
         m_TargetAssemblyTypeName: SoulManager, Assembly-CSharp
-        m_MethodName: ConstractTest
+        m_MethodName: TestTryPayContract
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -351,7 +351,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScoreManager
   _totalScore: 0
   _soulManager: {fileID: 355859598}
-  _text: {fileID: 1878991543}
 --- !u!114 &355859598
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -365,10 +364,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoulManager
   _currentSoul: 0
-  _text: {fileID: 1988990678}
   _scoreMultiPiler: 0.8
-  _cost: -100
-  _totalScore: 0
+  _cost: 100
 --- !u!4 &355859599
 Transform:
   m_ObjectHideFlags: 0
@@ -396,7 +393,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86bd694778f3a984bad11533e789a704, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoulSpawner
-  _spawnPos: {fileID: 1996113940}
   _soul: {fileID: 7108655991624056203, guid: 0fe88041ef7ee1b4bbe604140f988b44, type: 3}
   _soulPool:
   - {fileID: 304800418}
@@ -987,7 +983,7 @@ GameObject:
   - component: {fileID: 953258003}
   - component: {fileID: 953258002}
   m_Layer: 5
-  m_Name: InitializeTest
+  m_Name: Consume
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1010,7 +1006,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -365, y: -221}
+  m_AnchoredPosition: {x: -365, y: -126.8}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &953258002
@@ -1057,9 +1053,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 355859597}
-        m_TargetAssemblyTypeName: ScoreManager, Assembly-CSharp
-        m_MethodName: TestInitializeTest
+      - m_Target: {fileID: 355859598}
+        m_TargetAssemblyTypeName: SoulManager, Assembly-CSharp
+        m_MethodName: TestTryConsumeSoul
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -1164,7 +1160,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Initialized
+  m_text: 'Consume
+
+'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2597,7 +2595,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 355859598}
         m_TargetAssemblyTypeName: SoulManager, Assembly-CSharp
-        m_MethodName: ConsumeTest
+        m_MethodName: AddSoul
         m_Mode: 3
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

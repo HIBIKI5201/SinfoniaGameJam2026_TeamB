@@ -47,6 +47,8 @@ public class SoulManager : MonoBehaviour
         {
             //獲得時
             OnSoulAcquired?.Invoke(amount);
+            OnSoulChanged?.Invoke(_currentSoul);
+            Debug.Log(CurrentSoul);
         }
         else
         {
@@ -72,13 +74,16 @@ public class SoulManager : MonoBehaviour
     /// <summary>
     ///指定の値魂を渡せればtrue、渡せなければfalse
     /// </summary>
-    /// <param name="cost">契約にかかるコスト</param>
+    /// <param name="cost">消費にかかるコスト</param>
     /// <returns></returns>
     public bool TryConsumeSoul(int cost)
     {
-        if(_currentSoul + cost >= 0)
+        if(_currentSoul - cost >= 0)
         {
-            AddSoul(cost);
+            AddSoul(-cost);
+
+            OnSoulChanged?.Invoke(_currentSoul);
+            Debug.Log(CurrentSoul);
             return true;
         }
         else
@@ -92,11 +97,12 @@ public class SoulManager : MonoBehaviour
     /// <returns></returns>
     public bool TryPayContract(int cost, float remainingSoulRate)
     {
-        if (_currentSoul + cost >= 0)
+        if (_currentSoul - cost >= 0)
         {
-            AddSoul(cost);
+            AddSoul(-cost);
             MultiPilerSoul(remainingSoulRate);
-            OnSoulChanged?.Invoke(_currentSoul); ;
+            OnSoulChanged?.Invoke(_currentSoul);
+            Debug.Log(CurrentSoul);
             return true;
         }
         else
@@ -109,6 +115,15 @@ public class SoulManager : MonoBehaviour
     public void Initialize(int initialSoulAmount = 100)
     {
         _currentSoul = initialSoulAmount;
+    }
+    //テスト用
+    public void TestTryConsumeSoul()
+    {
+        TryConsumeSoul(_cost);
+    }
+    public void TestTryPayContract()
+    {
+        TryPayContract(_cost, 0.8f);
     }
 
 }
