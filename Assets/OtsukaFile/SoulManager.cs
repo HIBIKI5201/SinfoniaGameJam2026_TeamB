@@ -6,30 +6,29 @@ using UnityEngine.SceneManagement;
 public class SoulManager : MonoBehaviour
 {
     public static SoulManager Instance;
-    /// <summary>
-    /// 現在スコア（残弾数）
-    /// </summary>
-   [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
+
+    /// <summary>現在スコア（残弾数） </summary>
+   [SerializeField, Header("現在魂（残弾数）")] 
+    private int _currentSoul;
+    /// <summary>スコア超過時の割引き倍率 </summary>
+    [SerializeField,Header("スコア割引倍率")]
+    private float _scoreMultiPiler;
+    /// <summary> 契約に必要なコストを取得または設定します。</summary>
+    [SerializeField,Header("契約必要コスト ")]
+    private int _cost;
+
     public int CurrentSoul => _currentSoul;
-    /// <summary>
-    /// スコア超過時の割引き倍率
-    /// </summary>
-    [SerializeField,Header("スコア割引倍率")]float _scoreMultiPiler;
-    /// <summary>
-    /// 契約に必要なコストを取得または設定します。
-    /// </summary>
-    [SerializeField,Header("契約必要コスト ")]int _cost;
     public int Cost => _cost;
-    /// <summary>
-    /// 獲得魂量通知
-    /// </summary>
+
+    /// <summary>獲得魂量通知</summary>
     public event System.Action<int> OnSoulAcquired;
-    /// <summary>
-    /// 契約更新時通知
-    /// </summary>
+    /// <summary>契約更新時通知</summary>
     public event System.Action<int> OnSoulChanged;
 
-    //↓ゲーム開始管理側から呼び出す
+    /// <summary>
+    /// ゲーム開始処理を初期化します。↓ゲーム開始管理側から呼び出す
+    /// </summary>
+    /// <remarks>ゲーム開始管理側から呼び出されます。</remarks>
     public void GameStart()
     {
         Instance = this;
@@ -40,6 +39,7 @@ public class SoulManager : MonoBehaviour
     /// 魂を加算、減算する際に呼び出すメソッド
     /// </summary>
     /// <param name="amount">獲得魂量</param>
+    
     public void AddSoul(int amount)
     {
         _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
@@ -55,6 +55,7 @@ public class SoulManager : MonoBehaviour
             //消費時
         }
     }
+
     /// <summary>
     /// 契約にかかるコストを変更するためのメソッド
     /// </summary>
@@ -63,6 +64,7 @@ public class SoulManager : MonoBehaviour
     {
         _cost = amount;
     }
+
     /// <summary>
     /// 契約時の残存倍率計算
     /// </summary>
@@ -71,6 +73,7 @@ public class SoulManager : MonoBehaviour
     {
         _currentSoul = Mathf.Clamp(Mathf.FloorToInt(((float)_currentSoul * multiPiler)), 0, 9999);
     }
+
     /// <summary>
     ///指定の値魂を渡せればtrue、渡せなければfalse
     /// </summary>
@@ -89,6 +92,7 @@ public class SoulManager : MonoBehaviour
         else
             return false;
     }
+
     /// <summary>
     /// 契約を支払うかどうかを判定し、支払える場合は必要量の消費と残存倍率の適用をまとめて行う
     /// </summary>
@@ -108,6 +112,7 @@ public class SoulManager : MonoBehaviour
         else
             return false;
     }
+
     /// <summary>
     /// 保持量初期化
     /// </summary>
@@ -116,11 +121,13 @@ public class SoulManager : MonoBehaviour
     {
         _currentSoul = initialSoulAmount;
     }
+
     //テスト用
     public void TestTryConsumeSoul()
     {
         TryConsumeSoul(_cost);
     }
+
     public void TestTryPayContract()
     {
         TryPayContract(_cost, 0.8f);
