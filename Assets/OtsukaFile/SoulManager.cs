@@ -11,8 +11,6 @@ public class SoulManager : MonoBehaviour
     /// </summary>
    [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
     public int CurrentSoul => _currentSoul;
-
-    [SerializeField, Header("現在スコアUI（テスト用）")] TextMeshProUGUI _text;
     /// <summary>
     /// スコア超過時の割引き倍率
     /// </summary>
@@ -23,11 +21,6 @@ public class SoulManager : MonoBehaviour
     [SerializeField,Header("契約必要コスト ")]int _cost;
     public int Cost => _cost;
     /// <summary>
-    /// 総合スコア
-    /// </summary>
-    [SerializeField, Header("総合スコア")] int _totalScore;
-    public int TotalScore => _totalScore;
-    /// <summary>
     /// 獲得魂量通知
     /// </summary>
     public event System.Action<int> OnSoulAcquired;
@@ -35,34 +28,30 @@ public class SoulManager : MonoBehaviour
     /// 契約更新時通知
     /// </summary>
     public event System.Action<int> OnSoulChanged;
-    private void Awake()
+
+    //↓ゲーム開始管理側から呼び出す
+    public void GameStart()
     {
         Instance = this;
         Initialize();
     }
+
     /// <summary>
     /// 魂を加算、減算する際に呼び出すメソッド
     /// </summary>
     /// <param name="amount">獲得魂量</param>
     public void AddSoul(int amount)
     {
-        if(TryConsumeSoul(amount))
+        _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
+        if (amount >= 1)
         {
-            _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
-            if (amount >= 1)
-            {
-                //獲得時
-                OnSoulAcquired?.Invoke(amount);
-                OnSoulChanged?.Invoke(_currentSoul);
-            }
-            else
-            {
-                //消費時
-                OnSoulChanged?.Invoke(_currentSoul);
-            }
+            //獲得時
+            OnSoulAcquired?.Invoke(amount);
         }
-        //テスト
-        _text.text = _currentSoul.ToString("0000");
+        else
+        {
+            //消費時
+        }
     }
     /// <summary>
     /// 契約にかかるコストを変更するためのメソッド
@@ -88,7 +77,10 @@ public class SoulManager : MonoBehaviour
     public bool TryConsumeSoul(int cost)
     {
         if(_currentSoul + cost >= 0)
+        {
+            AddSoul(cost);
             return true;
+        }
         else
             return false;
     }
@@ -104,8 +96,7 @@ public class SoulManager : MonoBehaviour
         {
             AddSoul(cost);
             MultiPilerSoul(remainingSoulRate);
-            //テスト
-            _text.text = _currentSoul.ToString("0000");
+            OnSoulChanged?.Invoke(_currentSoul); ;
             return true;
         }
         else
@@ -118,24 +109,6 @@ public class SoulManager : MonoBehaviour
     public void Initialize(int initialSoulAmount = 100)
     {
         _currentSoul = initialSoulAmount;
-        _text.text = _currentSoul.ToString("0000");
-    }
-    //以下テスト
-    public void ContractTest()
-    {
-        TryPayContract(_cost, _scoreMultiPiler);
-    }
-    private void OnEnable()
-    {
-        ScoreManager.Instance._initializeTest += InitializeTest;
-    }
-    private void OnDisable()
-    {
-        ScoreManager.Instance._initializeTest -= InitializeTest;
-    }
-    public void InitializeTest()
-    {
-        Initialize();
     }
 
 }

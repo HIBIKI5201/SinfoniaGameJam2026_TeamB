@@ -4,7 +4,6 @@ using UnityEngine;
 public class SoulSpawner : MonoBehaviour
 {
     public static SoulSpawner Instance;
-    [SerializeField,Header("魂が生成される初期位置(テスト)")]Transform _spawnPos;
     [SerializeField,Header("生成する魂")]GameObject _soul;
     [SerializeField,Header("生成する魂（オブジェクトプール版）")]GameObject[] _soulPool;
     [SerializeField,Header("ランタン")]Transform _lantan;
@@ -16,11 +15,11 @@ public class SoulSpawner : MonoBehaviour
     /// 吸収先
     /// </summary>
     Transform Absorption => _absorption;
-
-    private void Awake()
+    //↓ゲーム開始管理側から呼び出す
+    public void GameStart()
     {
         Instance = this;
-        InitializeTest();
+        Initialize(_lantan);
     }
     /// <summary>
     /// Sets the lantern transform used for soul absorption.
@@ -59,19 +58,5 @@ public class SoulSpawner : MonoBehaviour
         obj.GetComponent<SoulMovement>()?.Initialize(_absorption);
         //魂のSoulMovementコンポーネントを取得し、取得魂量を指定する
         obj.GetComponent<Soul>()?.Initialize(amount);
-    }
-    //以下テスト
-    public void InitializeTest()
-    {
-        Initialize(_lantan);
-        SpawnSoulObjectPool(_spawnPos.position, 5);
-    }
-    private void OnEnable()
-    {
-        ScoreManager.Instance._initializeTest += InitializeTest;
-    }
-    private void OnDisable()
-    {
-        ScoreManager.Instance._initializeTest -= InitializeTest;
     }
 }
