@@ -92,9 +92,9 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void NomalMove()
     {
-        if(_spriteRenderer.flipX == false)
+        if (_spriteRenderer.flipX == false)
         {
-            _rb.linearVelocityX =_enemyData.CurrentSpeed;
+            _rb.linearVelocityX = _enemyData.CurrentSpeed;
         }
         else
         {
@@ -107,16 +107,9 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void ChaseMove()
     {
-        if (_chasePosition.position.x > transform.position.x)
-        {
-            _rb.linearVelocityX = _enemyData.CurrentSpeed;
-            _spriteRenderer.flipX = false;
-        }
-        else
-        {
-            _rb.linearVelocityX = -_enemyData.CurrentSpeed;
-            _spriteRenderer.flipX = true;
-        }
+        float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
+        _spriteRenderer.flipX = sigh < 0;
+        _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
     }
 
     /// <summary>
