@@ -32,7 +32,7 @@ public class Chest : MonoBehaviour
     //以下テスト
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("PlayerTag"))
+        if (collision.CompareTag("Player"))
         {
             OpenChest();
         }
