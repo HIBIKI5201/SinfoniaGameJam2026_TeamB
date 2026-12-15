@@ -1,11 +1,11 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UIElements.Experimental;
+
 
 public class SoulManager : MonoBehaviour
 {
-    static SoulManager Instance;
+    public static SoulManager Instance;
     /// <summary>
     /// 現在スコア（残弾数）
     /// </summary>
@@ -16,7 +16,12 @@ public class SoulManager : MonoBehaviour
     /// <summary>
     /// スコア超過時の割引き倍率
     /// </summary>
-    [SerializeField,Header("スコア割引倍率")]float _scorePile;
+    [SerializeField,Header("スコア割引倍率")]float _scoreMultiPiler;
+    /// <summary>
+    /// 契約に必要なコストを取得または設定します。
+    /// </summary>
+    [SerializeField,Header("契約必要コスト ")]int _cost;
+    public int Cost => _cost;
     /// <summary>
     /// 総合スコア
     /// </summary>
@@ -32,10 +37,11 @@ public class SoulManager : MonoBehaviour
     public event System.Action<int> OnSoulChanged;
     private void Awake()
     {
+        Instance = this;
         Initialize();
     }
     /// <summary>
-    /// 魂を追加する際に呼び出すメソッド
+    /// 魂を加算、減算する際に呼び出すメソッド
     /// </summary>
     /// <param name="amount">獲得魂量</param>
     public void AddSoul(int amount)
@@ -58,33 +64,78 @@ public class SoulManager : MonoBehaviour
         //テスト
         _text.text = _currentSoul.ToString("0000");
     }
+    /// <summary>
+    /// 契約にかかるコストを変更するためのメソッド
+    /// </summary>
+    /// <param name="amount">獲得魂量</param>
+    public void ChangeCost(int amount)
+    {
+        _cost = amount;
+    }
+    /// <summary>
+    /// 契約時の残存倍率計算
+    /// </summary>
+    /// <param name="multiPiler">残存倍率</param>
     public void MultiPilerSoul(float multiPiler)
     {
-        _currentSoul = Mathf.Clamp(_currentSoul * (int)multiPiler, 0, 9999);
+        _currentSoul = Mathf.Clamp(Mathf.FloorToInt(((float)_currentSoul * multiPiler)), 0, 9999);
     }
+    /// <summary>
+    ///指定の値魂を渡せればtrue、渡せなければfalse
+    /// </summary>
+    /// <param name="cost">契約にかかるコスト</param>
+    /// <returns></returns>
     public bool TryConsumeSoul(int cost)
     {
-        //指定の値魂を渡せればtrue、渡せなければfalse
-        if(_currentSoul + cost >= 1)
+        if(_currentSoul + cost >= 0)
             return true;
         else
             return false;
     }
-    public bool TryPayContract(int cost, float remainingRate)
+    /// <summary>
+    /// 契約を支払うかどうかを判定し、支払える場合は必要量の消費と残存倍率の適用をまとめて行う
+    /// </summary>
+    /// <param name="cost">契約にかかるコスト</param>
+    /// <param name="remainingSoulRate">残存倍率</param>
+    /// <returns></returns>
+    public bool TryPayContract(int cost, float remainingSoulRate)
     {
-        //保持量を判定し、成功時のみ必要量の消費と残存倍率の適用をまとめて行う
-        if (_currentSoul + cost >= 1)
+        if (_currentSoul + cost >= 0)
         {
-            AddSoul(-cost);
-            MultiPilerSoul(remainingRate);
+            AddSoul(cost);
+            MultiPilerSoul(remainingSoulRate);
+            //テスト
+            _text.text = _currentSoul.ToString("0000");
             return true;
         }
         else
             return false;
     }
-    public void Initialize(int initialSoul = 100)
+    /// <summary>
+    /// 保持量初期化
+    /// </summary>
+    /// <param name="initialSoulAmount">保持魂初期値</param>
+    public void Initialize(int initialSoulAmount = 100)
     {
-        //保持量初期化
-        _currentSoul = initialSoul;
+        _currentSoul = initialSoulAmount;
+        _text.text = _currentSoul.ToString("0000");
     }
+    //以下テスト
+    public void ContractTest()
+    {
+        TryPayContract(_cost, _scoreMultiPiler);
+    }
+    private void OnEnable()
+    {
+        ScoreManager.Instance._initializeTest += InitializeTest;
+    }
+    private void OnDisable()
+    {
+        ScoreManager.Instance._initializeTest -= InitializeTest;
+    }
+    public void InitializeTest()
+    {
+        Initialize();
+    }
+
 }
