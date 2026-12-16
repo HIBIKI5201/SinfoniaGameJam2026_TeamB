@@ -16,4 +16,6 @@ public enum LayersEnum : int
     Water = 1 << 3,
     /// <summary> UIを表す。 </summary>
     UI = 1 << 4,
+    /// <summary> EnemyLayerを表す。 </summary>
+    EnemyLayer = 1 << 5,
 }

@@ -4,21 +4,25 @@ using UnityEngine;
 
 public class EnemyMovement : MonoBehaviour
 {
-    /// <summary>
-    /// EnemyStateがPlayerChaseのときに追跡する位置
-    /// </summary>
+    /// <summary>EnemyStateがPlayerChaseのときに追跡する位置 </summary>
     [SerializeField, Header("追跡位置")]
-    Transform _chasePosition;
+    private Transform _chasePosition;
+    /// <summary> あたってほしくないレイヤー</summary>
+    [SerializeField, Header("あたってほしくないレイヤー")]
+    private LayerMask _layer;
+
     [SerializeField, Header("入ってなかったら入れる")]
-    EnemyData _enemyData;
+    private EnemyData _enemyData;
     [SerializeField, Header("入ってなかったら入れる")]
-    Rigidbody2D _rb;
+    private Rigidbody2D _rb;
     [SerializeField, Header("入ってなかったら入れる")] 
-    SpriteRenderer _spriteRenderer;
+    private SpriteRenderer _spriteRenderer;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
     ///レイキャストの線の方向に使う</summary>
     float _dirX => _spriteRenderer.flipX ? -1f : 1f;
+
+    public Transform ChasePosition => _chasePosition;
 
     void Update()
     {
@@ -41,7 +45,7 @@ public class EnemyMovement : MonoBehaviour
     {
         Vector2 dir = new Vector2(_dirX, -1f).normalized;
         Ray2D ray = new Ray2D(transform.position, dir * 5);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5);
+        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
         Debug.DrawLine(ray.origin, hit.point, Color.red);
         if (hit.collider == null)
         {
@@ -56,7 +60,7 @@ public class EnemyMovement : MonoBehaviour
     {
         Vector2 dir = new Vector2(_dirX, 0).normalized;
         Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f);
+        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
         Debug.DrawLine(ray.origin, hit.point, Color.blue);
         if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
         {
