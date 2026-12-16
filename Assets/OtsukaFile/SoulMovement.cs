@@ -22,12 +22,13 @@ public class SoulMovement : MonoBehaviour
     public Vector2 RandomFloating => _randomFloating;
     private void OnEnable()
     {
-        SetRandomFloating();
     }
+
     private void Update()
     {
         SoulChase();
     }
+
     /// <summary>
     /// 魂目的地の初期設定
     /// </summary>
@@ -36,6 +37,7 @@ public class SoulMovement : MonoBehaviour
     {
         _absorption = lanternTransform;
     }
+
     /// <summary>
     /// 魂を追従する処理
     /// </summary>
@@ -47,7 +49,7 @@ public class SoulMovement : MonoBehaviour
             float distance = Vector2.Distance(transform.position, _randomFloating);
             if (distance >= 1)
             {
-                transform.position = Vector2.MoveTowards(transform.position, _randomFloating, Speed / 2 * Time.deltaTime);
+                transform.position = Vector2.MoveTowards(transform.position, _randomFloating, Speed / 5 * Time.deltaTime);
             }
             else
             {
@@ -68,11 +70,12 @@ public class SoulMovement : MonoBehaviour
             }
         }
     }
+
     /// <summary>
     /// ランダムな浮遊位置を決めるメソッド
     /// </summary>
     public void SetRandomFloating()
     {
-        _randomFloating = new Vector2(Random.Range(-2f, 2f), Random.Range(-2f, 2f));
+        _randomFloating = new Vector2(transform.position.x, transform.position.y) + new Vector2(Random.Range(-2f, 2f), Random.Range(-2f, 2f));
     }
 }

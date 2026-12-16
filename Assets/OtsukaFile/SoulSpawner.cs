@@ -61,7 +61,9 @@ public class SoulSpawner : MonoBehaviour
         obj.SetActive(true);
         obj.transform.position = position;
         //魂のSoulMovementコンポーネントを取得し、位置を指定する
-        obj.GetComponent<SoulMovement>()?.Initialize(_absorption);
+        SoulMovement smm =  obj.GetComponent<SoulMovement>();
+        smm.Initialize(_absorption);
+        smm.SetRandomFloating();
         //魂のSoulMovementコンポーネントを取得し、取得魂量を指定する
         obj.GetComponent<Soul>()?.Initialize(amount);
     }
