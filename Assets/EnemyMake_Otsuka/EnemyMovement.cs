@@ -17,12 +17,14 @@ public class EnemyMovement : MonoBehaviour
     private Rigidbody2D _rb;
     [SerializeField, Header("入ってなかったら入れる")] 
     private SpriteRenderer _spriteRenderer;
+    private bool _isGrounded;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
     ///レイキャストの線の方向に使う</summary>
     float _dirX => _spriteRenderer.flipX ? -1f : 1f;
 
     public Transform ChasePosition => _chasePosition;
+    public bool IsGrounded => _isGrounded;
 
     void Update()
     {
@@ -76,15 +78,18 @@ public class EnemyMovement : MonoBehaviour
         if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.DisActive)
         {
             //何もしない
+            UseManualGravity();
         }
         else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.PlayerChase)
         {
             //目的地に向かって移動する
+            UseManualGravity();
             ChaseMove();
         }
         else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.Move)
         {
             //徘徊する
+            UseManualGravity();
             RayCastFlip();
             HorizontalRayCastFlip();
             NomalMove();
@@ -129,6 +134,14 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void Jump()
     {
+        _isGrounded = false;
         _rb.AddForce(Vector2.up * 10, ForceMode2D.Impulse);
+    }
+    public void UseManualGravity()
+    {
+        if(!_isGrounded)
+        {
+            _rb.linearVelocityY += Physics2D.gravity.y * Time.deltaTime;
+        }
     }
 }
