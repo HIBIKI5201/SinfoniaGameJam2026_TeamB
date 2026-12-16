@@ -4,8 +4,6 @@ using Unity.AppUI.UI;
 using UnityEngine;
 using UnityEngine.Android;
 using UnityEngine.Tilemaps;
-using static UnityEditor.IMGUI.Controls.PrimitiveBoundsHandle;
-using static UnityEngine.LowLevelPhysics2D.PhysicsShape;
 
 public class EnemyMovement : MonoBehaviour
 {
@@ -53,6 +51,8 @@ public class EnemyMovement : MonoBehaviour
     public Vector2 UpDirection => -GravityDirection; //(0, 1)
 
     public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
+    public bool _isGround;
+    public bool _grounded;
     private BoxCollider2D _collider;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
@@ -86,6 +86,8 @@ public class EnemyMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        bool grounded = _isGround;
+        _grounded = grounded;
         StateToMove();
     }
 
@@ -100,11 +102,11 @@ public class EnemyMovement : MonoBehaviour
         foreach (var contact in _contactPoints)
         {
             if (!(contact.collider is TilemapCollider2D)) continue;
-            if (Vector2.Dot(contact.normal, -_gravityCurrent) > minDot) continue;
+            if (Vector2.Dot(contact.normal, -_gravityCurrent) < minDot) continue;
             if (Vector2.Dot(_rb.linearVelocity, contact.normal) > 0.01f) continue;
             return true;
         }
-        if(!IsGroundedCheck() || _contactPoints.Count <= 0) return false;
+        if(_grounded || _contactPoints.Count <= 0) return false;
         Vector2 size = _collider.size * (Vector2)transform.lossyScale;
         Vector2 center = _rb.position + _gravityCurrent * (size.y * 0.25f);
         Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
@@ -270,12 +272,33 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void Jump()
     {
-        if(IsGroundedCheck())
+        Debug.Log("出てはいる");
+        if (IsGroundedCheck())
         {
-            Debug.Log("来た");
-            _rb.AddForce(_gravityCurrent * 10, ForceMode2D.Impulse);
+            Debug.Log("a");
+            _rb.AddForce(-_gravityCurrent * 10, ForceMode2D.Impulse);
         }
     }
+    ///// <summary>
+    ///// ジャンプするメソッド
+    ///// </summary>
+    //public void Jump()
+    //{
+    //    if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+    //    {
+    //        if (IsGroundedCheck())
+    //        {
+    //            _rb.AddForce(-_gravityCurrent * 10, ForceMode2D.Impulse);
+    //        }
+    //    }
+    //    else
+    //    {
+    //        if (IsGroundedCheck())
+    //        {
+    //            _rb.AddForce(_gravityCurrent * 10, ForceMode2D.Impulse);
+    //        }
+    //    }
+    //}
     /// <summary>
     /// Applies manual downward gravity to the enemy while it is airborne.
     /// </summary>
