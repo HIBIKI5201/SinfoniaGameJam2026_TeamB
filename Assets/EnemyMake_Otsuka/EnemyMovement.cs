@@ -1,9 +1,23 @@
+using System.Collections.Generic;
 using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
+using UnityEngine.Android;
+using static UnityEditor.IMGUI.Controls.PrimitiveBoundsHandle;
 
 public class EnemyMovement : MonoBehaviour
 {
+    public enum GravityDirectionName
+    {
+        [InspectorName("下")]
+        Down,
+        [InspectorName("上")]
+        Up,
+        [InspectorName("左")]
+        Left,
+        [InspectorName("右")]
+        Right
+    }
     /// <summary>EnemyStateがPlayerChaseのときに追跡する位置 </summary>
     [SerializeField, Header("追跡位置")]
     private Transform _chasePosition;
@@ -17,6 +31,19 @@ public class EnemyMovement : MonoBehaviour
     private Rigidbody2D _rb;
     [SerializeField, Header("入ってなかったら入れる")] 
     private SpriteRenderer _spriteRenderer;
+    [SerializeField, Min(0f), Tooltip("プレイヤー専用の重力加速度（ユニット/秒²）")]
+    private float _gravityAcceleration = 29.43f;
+    [SerializeField, Header("重力方向Enum")]
+    private GravityDirectionName _gravityDirectionName;
+    [SerializeField, Header("重力方向")]
+    private Vector2 _gravityCurrent;
+    public Vector2 _gravityDirection =new Vector2(0, -1);
+
+    public Vector2 GravityDirection => _gravityDirection;//基本重力 (0, -1)
+
+    public Vector2 UpDirection => -GravityDirection; //(0, 1)
+
+    public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
     private bool _isGrounded;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
@@ -24,7 +51,30 @@ public class EnemyMovement : MonoBehaviour
     float _dirX => _spriteRenderer.flipX ? -1f : 1f;
 
     public Transform ChasePosition => _chasePosition;
+    public Vector2 GravityCurrent => _gravityCurrent;
     public bool IsGrounded => _isGrounded;
+    private void Awake()
+    {
+        if(_gravityDirectionName == GravityDirectionName.Down)
+        {
+            _gravityCurrent = GravityDirection;
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Up)
+        {
+            _gravityCurrent = UpDirection;
+            transform.rotation = Quaternion.Euler(0, 0, 180);
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Left)
+        {
+            _gravityCurrent = RightDirection * -1;
+            transform.rotation = Quaternion.Euler(0, 0, -90);
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Right)
+        {
+            _gravityCurrent = RightDirection;
+            transform.rotation = Quaternion.Euler(0, 0, 90);
+        }
+    }
 
     void FixedUpdate()
     {
@@ -137,11 +187,16 @@ public class EnemyMovement : MonoBehaviour
         _isGrounded = false;
         _rb.AddForce(Vector2.up * 10, ForceMode2D.Impulse);
     }
+    /// <summary>
+    /// Applies manual downward gravity to the enemy while it is airborne.
+    /// </summary>
+    /// <remarks>No gravity is applied while the enemy is grounded.</remarks>
     public void UseManualGravity()
     {
-        if(!_isGrounded)
+        Vector2 dir = Vector2.down;
+        if (!_isGrounded)
         {
-            transform.position = new Vector2(transform.position.x, transform.position.y - 9 * Time.fixedDeltaTime);
+            _rb.AddForce(GravityCurrent * (_gravityAcceleration * _rb.mass));
         }
     }
 }
