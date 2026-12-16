@@ -93,7 +93,7 @@ namespace Yamamoto.Player
                 horizontal: Axis(left, right),
                 jump: grounded && pressed,
                 shoot: !grounded && (pressed || held),
-                quarterTurns: rotating ? 0 : Axis(keyboard.eKey.wasPressedThisFrame, keyboard.qKey.wasPressedThisFrame));
+                quarterTurns: rotating ? 0 : Axis(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame));
         }
 
         private int _readFrame = -1;
