@@ -12,8 +12,11 @@ namespace Yamamoto.Player
         private PlayerMovement _movement;
         private GravityController _gravity;
 
+        private PlayerShooter _shooter;
+
         private void Awake()
         {
+            _shooter = GetComponent<PlayerShooter>();
             _observer = GetComponent<InputObserver>();
             _input = GetComponent<PlayerInputHandler>();
             _movement = GetComponent<PlayerMovement>();
@@ -22,14 +25,27 @@ namespace Yamamoto.Player
 
         private void LateUpdate()
         {
-            bool blocked = _movement.IsMovementLocked || !_movement.isActiveAndEnabled ||
-                !_observer.isActiveAndEnabled;
-            // 方向指定中と同じく、停止中の押しっぱなしを通常操作に持ち越さない。
-            PlayerCommands commands = _input.Read(_movement.IsGrounded,
-                eyeActive: blocked || _gravity.IsDivineEyeActive, rotating: _gravity.IsRotating);
+            if (Time.timeScale == 0f)
+            {
+                _input.TrackPause();
+                return;
+            }
+            if (!_movement.isActiveAndEnabled || !_observer.isActiveAndEnabled ||
+                (_shooter != null && _shooter.Ended))
+            {
+                _movement.SetHorizontalInput(0f);
+                _input.RequireRelease();
+                return;
+            }
+
+            bool grounded = _movement.IsGrounded;
+            PlayerCommands commands = _input.Read(grounded, _gravity.IsDivineEyeActive, _gravity.IsRotating);
             _movement.SetHorizontalInput(commands.Horizontal);
-            if (commands.Jump) _movement.TryJump();
-            if (commands.QuarterTurns != 0) _gravity.TryRotateGravity(commands.QuarterTurns);
+            bool jumped = commands.Jump && _movement.TryJump();
+            if (commands.QuarterTurns != 0 && !_movement.IsMovementLocked)
+                _gravity.TryRotateGravity(commands.QuarterTurns);
+            if (_shooter != null && _shooter.isActiveAndEnabled)
+                _shooter.Submit(commands, grounded, jumped);
         }
 
         private void OnDisable()
