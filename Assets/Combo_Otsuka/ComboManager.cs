@@ -23,6 +23,7 @@ public class ComboManager : MonoBehaviour
     /// </summary>
     [SerializeField, Header("コンボ制限時間")]
     private float _comboMaxTimer;
+
     private bool _isComboActive = false;
 
     public int ComboCount => _comboCount;
@@ -30,10 +31,9 @@ public class ComboManager : MonoBehaviour
     public float ComboTimer => _comboTimer;
     public float ComboMaxTimer => _comboMaxTimer;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private void Update()
     {
-        
+        UpdateComboTimer();
     }
 
     /// <summary>
@@ -82,6 +82,7 @@ public class ComboManager : MonoBehaviour
     {
         AddComboCount(comboCountAdd);
         ComboTimeReset();
+        Debug.Log($"コンボ数：{_comboCount}");
     }
 
     /// <summary>
@@ -89,9 +90,11 @@ public class ComboManager : MonoBehaviour
     /// </summary>
     public void UpdateComboTimer()
     {
-        if(_comboTimer < _comboMaxTimer && _isComboActive)
+        Debug.Log($"タイマー: {_comboTimer}");
+        if (_comboTimer < _comboMaxTimer && _isComboActive)
         {
             _comboTimer += Time.deltaTime;
+            Debug.Log($"{_comboTimer}");
         }
     }
 
