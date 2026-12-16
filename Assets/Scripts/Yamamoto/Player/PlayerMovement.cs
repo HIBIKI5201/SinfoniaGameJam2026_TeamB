@@ -6,12 +6,11 @@ namespace Yamamoto.Player
 {
     /// <summary>重力に直交する移動、地形との接触、地上ジャンプを担当する。</summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D))]
+    [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D), typeof(GravityController))]
     public sealed class PlayerMovement : MonoBehaviour
     {
         /// <summary>移動・ジャンプ・接地で共有するワールドXYの方向基準。</summary>
-        public PlayerAxes Axes => new PlayerAxes(Physics2D.gravity.sqrMagnitude > 0.000001f
-            ? Physics2D.gravity : (Vector2)(-transform.up));
+        public PlayerAxes Axes => _gravity.Axes;
 
         /// <summary>現在の上方向に体を支えている地形があるか。</summary>
         public bool IsGrounded => isActiveAndEnabled && !_jumpStarted && HasSupport(Axes);
@@ -69,16 +68,22 @@ namespace Yamamoto.Player
         private float _seamDistance = 0.04f;
         [SerializeField] private SpriteRenderer _visual;
 
+        [SerializeField, Min(0f), Tooltip("プレイヤー専用の重力加速度（ユニット/秒²）")]
+        private float _gravityAcceleration = 29.43f;
+
         private readonly List<ContactPoint2D> _contacts = new List<ContactPoint2D>(8);
         private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(4);
         private bool _hadSupport;
+        private GravityController _gravity;
         private Rigidbody2D _body;
         private BoxCollider2D _collider;
         private bool _jumpStarted;
 
         private void Awake()
         {
+            _gravity = GetComponent<GravityController>();
             _body = GetComponent<Rigidbody2D>();
+            _body.gravityScale = 0f;
             _collider = GetComponent<BoxCollider2D>();
         }
 
@@ -106,6 +111,7 @@ namespace Yamamoto.Player
             // 速度全体を作り直さず、重力に直交する成分の差だけを適用する。
             if (next != current) _body.linearVelocity = velocity + right * (next - current);
 
+            _body.AddForce(Axes.GravityDirection * (_gravityAcceleration * _body.mass));
             if (HorizontalInput != 0f) _visual.flipX = HorizontalInput < 0f;
         }
 

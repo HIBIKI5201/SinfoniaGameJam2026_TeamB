@@ -34,6 +34,7 @@ namespace Yamamoto.Tests
             {
                 _body.linearVelocity = Vector2.zero;
                 _body.position = _spawn;
+                _player.GetComponent<GravityController>().ResetGravity();
                 if (_animation != null) _animation.ResetSpawnPose();
             }
         }
