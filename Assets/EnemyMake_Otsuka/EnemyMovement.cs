@@ -43,45 +43,29 @@ public class EnemyMovement : MonoBehaviour
     private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(4);
     [SerializeField, Range(0f, 89f)]
     private float _maxSlopeAngle = 45f;
+    /// <summary>The current gravity vector.</summary>
     private Vector2 _gravityCurrent;
-    public Vector2 _gravityDirection =new Vector2(0, -1);
+    public Vector2 _gravityDirection = new Vector2(0, -1);
 
     public Vector2 GravityDirection => _gravityDirection;//基本重力 (0, -1)
 
     public Vector2 UpDirection => -GravityDirection; //(0, 1)
+    public Vector2 GravityCurrent => _gravityCurrent;
+    
 
     public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
     public bool _isGround;
     public bool _grounded;
     private BoxCollider2D _collider;
 
+    public Transform ChasePosition => _chasePosition;
+
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
     ///レイキャストの線の方向に使う</summary>
     float _dirX => _spriteRenderer.flipX ? -1f : 1f;
-
-    public Transform ChasePosition => _chasePosition;
-    public Vector2 GravityCurrent => _gravityCurrent;
     private void Awake()
     {
-        if(_gravityDirectionName == GravityDirectionName.Down)
-        {
-            _gravityCurrent = GravityDirection;
-        }
-        else if (_gravityDirectionName == GravityDirectionName.Up)
-        {
-            _gravityCurrent = UpDirection;
-            transform.rotation = Quaternion.Euler(0, 0, 180);
-        }
-        else if (_gravityDirectionName == GravityDirectionName.Left)
-        {
-            _gravityCurrent = RightDirection * -1;
-            transform.rotation = Quaternion.Euler(0, 0, -90);
-        }
-        else if (_gravityDirectionName == GravityDirectionName.Right)
-        {
-            _gravityCurrent = RightDirection;
-            transform.rotation = Quaternion.Euler(0, 0, 90);
-        }
+        SetGravity();
     }
 
     void FixedUpdate()
@@ -91,7 +75,10 @@ public class EnemyMovement : MonoBehaviour
         StateToMove();
     }
 
-
+    /// <summary>
+    /// 接地判定
+    /// </summary>
+    /// <returns></returns>
     public bool IsGroundedCheck()
     {
         _collider = GetComponent<BoxCollider2D>();
@@ -272,43 +259,40 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void Jump()
     {
-        Debug.Log("出てはいる");
         if (IsGroundedCheck())
         {
-            Debug.Log("a");
             _rb.AddForce(-_gravityCurrent * 10, ForceMode2D.Impulse);
         }
     }
-    ///// <summary>
-    ///// ジャンプするメソッド
-    ///// </summary>
-    //public void Jump()
-    //{
-    //    if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
-    //    {
-    //        if (IsGroundedCheck())
-    //        {
-    //            _rb.AddForce(-_gravityCurrent * 10, ForceMode2D.Impulse);
-    //        }
-    //    }
-    //    else
-    //    {
-    //        if (IsGroundedCheck())
-    //        {
-    //            _rb.AddForce(_gravityCurrent * 10, ForceMode2D.Impulse);
-    //        }
-    //    }
-    //}
-    /// <summary>
-    /// Applies manual downward gravity to the enemy while it is airborne.
-    /// </summary>
-    /// <remarks>No gravity is applied while the enemy is grounded.</remarks>
     public void UseManualGravity()
     {
         Vector2 dir = Vector2.down;
         if (!IsGroundedCheck())
         {
             _rb.AddForce(GravityCurrent * (_gravityAcceleration * _rb.mass));
+        }
+    }
+    //重力セット
+    public void SetGravity()
+    {
+        if (_gravityDirectionName == GravityDirectionName.Down)
+        {
+            _gravityCurrent = GravityDirection;
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Up)
+        {
+            _gravityCurrent = UpDirection;
+            transform.rotation = Quaternion.Euler(0, 0, 180);
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Left)
+        {
+            _gravityCurrent = RightDirection * -1;
+            transform.rotation = Quaternion.Euler(0, 0, -90);
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Right)
+        {
+            _gravityCurrent = RightDirection;
+            transform.rotation = Quaternion.Euler(0, 0, 90);
         }
     }
 }
