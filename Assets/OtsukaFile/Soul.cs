@@ -4,15 +4,9 @@ public class Soul : MonoBehaviour
 {
     public enum SoulState
     {
-        None,
         Floating,
         Absorption,
     }
-    /// <summary>
-    /// 魂の速さ
-    /// </summary>
-    [SerializeField, Header("速さ")]
-    private float _speed;
     /// <summary>
     /// 魂一個の獲得量
     /// </summary>
@@ -28,19 +22,10 @@ public class Soul : MonoBehaviour
     /// </summary>
     [SerializeField, Header("魂の状態")]
     private SoulState _soulStateEnum;
-    /// <summary>
-    /// 吸い込まれる目的地
-    /// </summary>
-    Transform _absorption;
 
-    public float Speed => _speed;
     public int Amount => _amount;
-    public Transform Absorption => _absorption;
     public SoulState SoulStateEnum => _soulStateEnum;
-    private void Awake()
-    {
-        Initialize(_initializeAmount);
-    }
+
     /// <summary>
     /// 獲得魂量初期化
     /// </summary>
@@ -52,17 +37,18 @@ public class Soul : MonoBehaviour
     /// <summary>
     /// 魂吸収時の処理
     /// </summary>
-    public void Disabled(Transform absorption)
+    public void Disabled()
     {
-        if(_soulStateEnum == SoulState.Floating)
-        {
-            _soulStateEnum = SoulState.Absorption;
-            _absorption = absorption;
-        }
-        else if(_soulStateEnum == SoulState.Absorption)
-        {
-            SoulManager.Instance.AddSoul(_amount);
-            gameObject.SetActive(false);
-        }
+        _soulStateEnum = SoulState.Floating;
+        SoulManager.Instance.AddSoul(_amount);
+        gameObject.SetActive(false);
+    }
+    /// <summary>
+    /// SoulStateのセッター
+    /// </summary>
+    /// <param name="state">セットするステート</param>
+    public void SetSoulState(SoulState state)
+    {
+        _soulStateEnum = state;
     }
 }

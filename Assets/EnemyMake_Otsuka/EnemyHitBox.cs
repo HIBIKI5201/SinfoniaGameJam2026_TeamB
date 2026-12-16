@@ -27,8 +27,8 @@ public class EnemyHitBox : MonoBehaviour
             //↓本来はこう書く
             //_enemyData.EnemyTakeDamage(player.Damage, player.Combo);
 
-            //今回は仮でダメージ量を10、コンボ数を0.8として処理する
-            _enemyData.TakeDamage(_enemyData.DamageTest, 0.8f);
+            //今回は仮でダメージ量を10、コンボ数を1として処理する
+            _enemyData.TakeDamage(_enemyData.DamageTest, 1);
         }
     }
 }

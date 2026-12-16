@@ -29,12 +29,17 @@ public class EnemyData : MonoBehaviour
     [SerializeField, Header("初期速度")]
     private float _initialSpeed; 
 
-    /// <summary>敵の魂量 </summary>
-    [SerializeField, Header("魂の量")]
+    /// <summary>敵の取得魂量 </summary>
+    [SerializeField, Header("魂の取得量")]
     private float _soulAmount;
     /// <summary>魂の初期量 </summary>
     [SerializeField, Header("魂の初期量")]
     private float _initialSoulAmount;
+    [SerializeField, Header("魂の個数")]
+    private int _soulCount;
+    /// <summary>魂の初期量 </summary>
+    [SerializeField, Header("魂の個数初期量")]
+    private int _initialSoulCount;
 
     /// <summary>敵の状態 </summary>
     [SerializeField, Header("敵の状態")]
@@ -50,6 +55,8 @@ public class EnemyData : MonoBehaviour
     [SerializeField, Header("敵攻撃力(テスト)")]
     private float _damageTest;
 
+    public float SoulAmount => _soulAmount;
+    public int SoulCount => _soulCount;
     public float CurrentHP => _currentHP;
     public float CurrentPower => _currentPower;
     public float CurrentSpeed => _currentSpeed;
@@ -92,6 +99,10 @@ public class EnemyData : MonoBehaviour
     {
         _soulAmount = soulAmount;
     }
+    public void SetSoulCount(int soulCount)
+    {
+        _soulCount = soulCount;
+    }
 
     /// <summary>
     ///敵のHP変動の汎用メソッド
@@ -125,8 +136,7 @@ public class EnemyData : MonoBehaviour
     {
         if(!_isDead)
         {
-            //TODO: マージ後に下記をコメントアウト
-            //SoulSpawner.Instance.SpawnSoul(transform.position, ReturnSoulAmount(combo));
+            SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
             _isDead = true;
             gameObject.SetActive(false);
         }
