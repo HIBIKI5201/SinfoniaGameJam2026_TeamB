@@ -10,19 +10,6 @@ public class Test : MonoBehaviour
     private Direction from;
     [SerializeField]
     private Direction to;
-
-    public void TestConnect()
-    {
-        piece.Connect(to, from);
-    }
-
-    public void TestGetConnectable()
-    {
-        foreach(var a in piece.GetConnections(PieceConnection.None))
-        {
-            Debug.Log(a);
-        }
-    }
     
     public void TestMaze()
     {

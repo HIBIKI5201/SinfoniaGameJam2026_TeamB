@@ -24,45 +24,12 @@ public class MapPiece : MonoBehaviour
     public Direction Direction => _direction;
 
     /// <summary>
-    /// 特定の出入り口配置をしている辺の方向を全て取得する
-    /// </summary>
-    /// <param name="connection">繋げたい出入り口配置</param>
-    /// <returns>接続できる方向の配列</returns>
-    public Direction[] GetConnections(PieceConnection connection)
-    {
-        if(_connections.All.Contains(connection))
-        {
-            return _connections.All.Select((x, i) => (x, (Direction)i)).Where(c => c.x == connection).Select(c => c.Item2).ToArray();
-        }
-        
-        return null;
-    }
-
-    /// <summary>
-    /// 特定の方向へ任意の辺が繋がるように回転させる
-    /// </summary>
-    /// <param name="parentDir">相手側の繋げる方向</param>
-    /// <param name="ownDir">自分側の繋げる方向</param>
-    public void Connect(Direction parentDir, Direction ownDir)
-    {
-        var perentI = (int)parentDir;
-        var ownI = (int)ownDir;
-
-        perentI = (perentI + 2) % 4;
-        var rotValue = perentI - ownI;
-        _direction = (Direction)((rotValue + 4) % 4);
-
-        var rot = transform.localEulerAngles;
-        rot.z = rotValue * -90;
-        transform.localEulerAngles = rot;
-    }
-
-    /// <summary>
     /// ピースを特定の方向に向かせる
     /// </summary>
     /// <param name="dir">向かせる方向</param>
     public void RotTo(Direction dir)
     {
+        _direction = dir;
         var rot = transform.localEulerAngles;
         rot.z = (int)dir * -90;
         transform.localEulerAngles = rot;

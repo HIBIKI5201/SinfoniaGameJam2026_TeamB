@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -120,5 +121,26 @@ public static class MazeGenerator
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// 迷路データをログに出す用
+    /// </summary>
+    /// <param name="grid">迷路データ</param>
+    public static void LogMaze(bool[,] grid)
+    {
+        var size = System.Math.Sqrt(grid.Length);
+        var s = new StringBuilder();
+
+        for(int i = 0; i < size; i++)
+        {
+            for(int j = 0; j < size; j++)
+            {
+                s.Append(grid[j, i] ? "■" : "□");
+            }
+            s.AppendLine();
+        }
+
+        Debug.Log(s.ToString());
     }
 }

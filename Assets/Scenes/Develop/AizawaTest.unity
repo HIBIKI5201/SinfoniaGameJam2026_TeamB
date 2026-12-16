@@ -426,17 +426,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
---- !u!114 &908106232 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-  m_PrefabInstance: {fileID: 1681527675}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 858ede31418ba47f9b5230404618826f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MapGenerator
 --- !u!1 &938794474
 GameObject:
   m_ObjectHideFlags: 0
@@ -657,7 +646,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 908106232}
+      - m_Target: {fileID: 1984097945}
         m_TargetAssemblyTypeName: MapGenerator, Assembly-CSharp
         m_MethodName: Generate
         m_Mode: 1
@@ -834,7 +823,7 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!1001 &1681527675
+--- !u!1001 &1984097944
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -844,11 +833,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.00409
+      value: 8.17706
       objectReference: {fileID: 0}
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -3.00432
+      value: -6.00195
       objectReference: {fileID: 0}
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.z
@@ -882,6 +871,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
+      propertyPath: _halfSize
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 5277605245008980861, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_Name
       value: MapGenerator
@@ -891,6 +884,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
+--- !u!114 &1984097945 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
+  m_PrefabInstance: {fileID: 1984097944}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 858ede31418ba47f9b5230404618826f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapGenerator
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -900,4 +904,4 @@ SceneRoots:
   - {fileID: 767128601}
   - {fileID: 102802750}
   - {fileID: 617505287}
-  - {fileID: 1681527675}
+  - {fileID: 1984097944}

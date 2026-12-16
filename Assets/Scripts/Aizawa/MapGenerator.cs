@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -25,18 +26,6 @@ public class MapGenerator : MonoBehaviour
         {PieceShape.T, new()},
         {PieceShape.End, new()},
     };
-
-    /// <summary> 出入り口配置とそれを含むピース一覧の辞書 </summary>
-    private readonly Dictionary<PieceConnection, List<MapPiece>> _connectableMatches = new()
-    {
-        {PieceConnection.Centor, new()},
-        {PieceConnection.Left, new()},
-        {PieceConnection.Right, new()},
-        {PieceConnection.LeftWide, new()},
-        {PieceConnection.RightWide, new()},
-        {PieceConnection.TwoWays, new()},
-        {PieceConnection.All, new()},
-    };
     
     void Start()
     {
@@ -44,14 +33,6 @@ public class MapGenerator : MonoBehaviour
         {
             var mapPiece = p.GetComponent<MapPiece>();
             _shapeAndPieces[mapPiece.Shape].Add(mapPiece);
-
-            foreach(var c in mapPiece.Connections.All)
-            {
-                if(c != PieceConnection.None && !_connectableMatches[c].Contains(mapPiece))
-                {
-                    _connectableMatches[c].Add(mapPiece);
-                }
-            }
         }
     }
 
@@ -65,9 +46,9 @@ public class MapGenerator : MonoBehaviour
         var mapGrid = new MapPiece[size, size];
 
         //x,yを網羅
-        for(int x = -_halfSize; x <= _halfSize; x++)
+        for(int y = _halfSize; y >= -_halfSize; y--)
         {
-            for(int y = _halfSize; y >= -_halfSize; y--)
+            for(int x = -_halfSize; x <= _halfSize; x++)
             {
                 //ピース座標とグリッド上の座標を取る
                 var pos = new Vector2(x + _halfSize, -y + _halfSize);
@@ -82,17 +63,70 @@ public class MapGenerator : MonoBehaviour
                     IsWall(grid, gridPos + Vector2.left)
                 };
 
-                //ピース形状と向きを取得
+                //ピース形状と向きを取得し、ピースの候補を得る
                 var shape = GetShape(aroundWall);
                 var shapeDir = GetShapeDirection(aroundWall, shape);
-
-                //ピースを生成
                 var pieces = _shapeAndPieces[shape];
-                var newPiece = Instantiate(pieces[Random.Range(0, pieces.Count)], new Vector2(x, y) * _piecesSpace, Quaternion.identity, transform).GetComponent<MapPiece>();
-                newPiece.RotTo(shapeDir);
-                mapGrid[(int)pos.x, (int)pos.y] = newPiece;
+
+                //上と左に隣接しているピースとの接続形態を取得する
+                var upConnection = GetConnection(mapGrid, pos - Vector2.up, Direction.Down);
+                var leftConnection = GetConnection(mapGrid, pos + Vector2.left, Direction.Right);
+
+                //上か左にピースがあるなら、それと繋がるピースのみ候補に残す
+                if(upConnection != PieceConnection.None || leftConnection != PieceConnection.None)
+                {
+                    pieces = pieces.Where(p => 
+                    {
+                        var matchUp = upConnection == PieceConnection.None || p.Connections.All[((int)Direction.Up - (int)shapeDir + 4) % 4] == upConnection;
+                        var matchLeft = leftConnection == PieceConnection.None || p.Connections.All[((int)Direction.Left - (int)shapeDir + 4) % 4] == leftConnection;
+                        
+                        return matchUp && matchLeft;
+                    }).ToList();
+                }
+
+                if(pieces.Count == 0)
+                {
+                    Debug.Log($"次のピースが足りませんでした。形状:{shape} 向き:{shapeDir} 上接続:{upConnection} 左接続:{leftConnection}");
+                }
+                else
+                {
+                    //ピースを生成
+                    var newPiece = Instantiate(pieces[Random.Range(0, pieces.Count)], new Vector2(x, y) * _piecesSpace, Quaternion.identity, transform).GetComponent<MapPiece>();
+                    newPiece.RotTo(shapeDir);
+                    mapGrid[(int)pos.x, (int)pos.y] = newPiece;
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// 特定のピースの現在の向きを基準として任意の辺の出入り口配置を調べる
+    /// </summary>
+    /// <param name="grid">配置済みピースの二次元配列</param>
+    /// <param name="pos">調べる座標</param>
+    /// <param name="ownDir">調べる辺の方向</param>
+    /// <returns></returns>
+    private PieceConnection GetConnection(MapPiece[,] grid, Vector2 pos, Direction ownDir)
+    {
+        //マップ外か、ピース配置前なら無視として返す
+        if(!IsInnerMap(pos) || grid[(int)pos.x, (int)pos.y] == null)
+        {
+            return PieceConnection.None;
+        }
+
+        //出入り口配置を取得する
+        var piece = grid[(int)pos.x, (int)pos.y];
+        var connection = piece.Connections.All[((int)ownDir - (int)piece.Direction + 4) % 4];
+
+        //左右は反転させて返す
+        return connection switch
+        {
+            PieceConnection.Left => PieceConnection.Right,
+            PieceConnection.Right => PieceConnection.Left,
+            PieceConnection.LeftWide => PieceConnection.RightWide,
+            PieceConnection.RightWide => PieceConnection.RightWide,
+            _ => connection
+        };
     }
 
     /// <summary>
@@ -126,7 +160,7 @@ public class MapGenerator : MonoBehaviour
         {
             1 => PieceShape.T,
             3 => PieceShape.End,
-            4 => PieceShape.Cross,
+            0 => PieceShape.Cross,
             2 when (!aroundWall[0] && !aroundWall[2]) || (!aroundWall[1] && !aroundWall[3]) => PieceShape.Straight,
             _ => PieceShape.L
         };
