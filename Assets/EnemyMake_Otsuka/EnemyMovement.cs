@@ -26,7 +26,7 @@ public class EnemyMovement : MonoBehaviour
     public Transform ChasePosition => _chasePosition;
     public bool IsGrounded => _isGrounded;
 
-    void Update()
+    void FixedUpdate()
     {
         StateToMove();
     }
@@ -141,7 +141,7 @@ public class EnemyMovement : MonoBehaviour
     {
         if(!_isGrounded)
         {
-            _rb.linearVelocityY += Physics2D.gravity.y * Time.deltaTime;
+            transform.position = new Vector2(transform.position.x, transform.position.y - 9 * Time.fixedDeltaTime);
         }
     }
 }
