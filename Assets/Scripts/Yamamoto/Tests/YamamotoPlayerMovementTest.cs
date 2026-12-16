@@ -18,11 +18,13 @@ namespace Yamamoto.Tests
         [SerializeField] private Text _jump;
 
         private Rigidbody2D _body;
+        private PlayerAnimationController _animation;
         private Vector2 _spawn;
 
         private void Awake()
         {
             _body = _player.GetComponent<Rigidbody2D>();
+            _animation = _player.GetComponentInChildren<PlayerAnimationController>();
             _spawn = _body.position;
         }
 
@@ -32,6 +34,7 @@ namespace Yamamoto.Tests
             {
                 _body.linearVelocity = Vector2.zero;
                 _body.position = _spawn;
+                if (_animation != null) _animation.ResetSpawnPose();
             }
         }
 

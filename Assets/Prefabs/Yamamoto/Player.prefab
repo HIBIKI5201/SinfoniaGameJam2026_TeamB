@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 2563321162231719956}
   - component: {fileID: 8667047119411198882}
+  - component: {fileID: 6566415036116157483}
+  - component: {fileID: 4748753923126913788}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -91,6 +93,43 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &6566415036116157483
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 224183190659654944}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 01cb1909cd689844aab7e440d158a704, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage:
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &4748753923126913788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 224183190659654944}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0c299edff619c448bc0ddb0702c72c0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerAnimationController
+  _walkStartSpeed: 0.25
+  _walkStopSpeed: 0.1
+  _walkReferenceSpeed: 5.5
 --- !u!1 &7630861513171456973
 GameObject:
   m_ObjectHideFlags: 0
