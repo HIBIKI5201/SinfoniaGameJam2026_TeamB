@@ -71,6 +71,7 @@ public class EnemyData : MonoBehaviour
     /// </summary>
     public void EnemyInitialized()
     {
+        _isDead = false;
         _currentHP = _initialHP;
         _currentPower = _initialPower;
         _currentSpeed = _initialSpeed;
@@ -120,12 +121,27 @@ public class EnemyData : MonoBehaviour
     /// <param name="combo">コンボ数</param>
     public void TakeDamage(float damage, float combo)
     {
+        TryApplyDamage(damage, combo, out _, out _);
+    }
+
+    /// <summary>超過分を除いた実ダメージと、この呼び出しで撃破したかを返す。</summary>
+    public bool TryApplyDamage(float damage, float combo, out float appliedDamage, out bool killedNow)
+    {
+        appliedDamage = 0f;
+        killedNow = false;
+        if (_isDead || _currentHP <= 0f || !float.IsFinite(damage) || damage <= 0f ||
+            !float.IsFinite(combo) || combo < 0f) return false;
+
+        float before = _currentHP;
         ChangeHealth(-damage);
+        appliedDamage = before - _currentHP;
         Debug.Log($"被ダメージ{damage}敵HP{_currentHP}");
         if (_currentHP <= 0)
         {
+            killedNow = true;
             Death(combo);
         }
+        return true;
     }
 
     /// <summary>
@@ -136,8 +152,10 @@ public class EnemyData : MonoBehaviour
     {
         if(!_isDead)
         {
-            SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
+            // 生成中に再入されても同じ敵の撃破報酬は1回。
             _isDead = true;
+            if (SoulCount > 0 && SoulSpawner.Instance != null)
+                SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
             gameObject.SetActive(false);
         }
     }

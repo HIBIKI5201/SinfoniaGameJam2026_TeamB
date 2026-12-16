@@ -10,6 +10,8 @@ public class SoulManager : MonoBehaviour
     /// 現在スコア（残弾数）
     /// </summary>
    [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
+    [SerializeField, Header("ゲーム開始時の保持量"), Range(0, 9999)] int _initialSoul = 1000;
+    private bool _ended;
     public int CurrentSoul => _currentSoul;
     /// <summary>
     /// スコア超過時の割引き倍率
@@ -33,7 +35,7 @@ public class SoulManager : MonoBehaviour
     public void GameStart()
     {
         Instance = this;
-        Initialize();
+        Initialize(_initialSoul);
     }
     private void Awake()
     {
@@ -46,6 +48,7 @@ public class SoulManager : MonoBehaviour
     /// <param name="amount">獲得魂量</param>
     public void AddSoul(int amount)
     {
+        if (_ended) return;
         _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
         if (amount >= 1)
         {
@@ -82,7 +85,7 @@ public class SoulManager : MonoBehaviour
     /// <returns></returns>
     public bool TryConsumeSoul(int cost)
     {
-        if(_currentSoul - cost >= 0)
+        if(!_ended && cost >= 0 && _currentSoul >= cost)
         {
             AddSoul(-cost);
 
@@ -101,7 +104,7 @@ public class SoulManager : MonoBehaviour
     /// <returns></returns>
     public bool TryPayContract(int cost, float remainingSoulRate)
     {
-        if (_currentSoul - cost >= 0)
+        if (!_ended && cost >= 0 && _currentSoul >= cost)
         {
             AddSoul(-cost);
             MultiPilerSoul(remainingSoulRate);
@@ -116,9 +119,15 @@ public class SoulManager : MonoBehaviour
     /// 保持量初期化
     /// </summary>
     /// <param name="initialSoulAmount">保持魂初期値</param>
-    public void Initialize(int initialSoulAmount = 100)
+    public void Initialize(int initialSoulAmount = 1000)
     {
+        _ended = false;
         _currentSoul = initialSoulAmount;
+    }
+    /// <summary>終了直前に発生した魂が後から到着しても獲得・得点を通知しない。</summary>
+    public void EndPlay()
+    {
+        _ended = true;
     }
     //テスト用
     public void TestTryConsumeSoul()
