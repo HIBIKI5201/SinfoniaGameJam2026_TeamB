@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -8,6 +7,9 @@ using UnityEngine;
 /// </summary>
 public class MapPiece : MonoBehaviour
 {
+    /// <summary> スタート地点として利用するための追加地形群 </summary>
+    [SerializeField]
+    private GameObject _startingStation;
     [SerializeField]
     private PieceShape _shape;
     /// <summary> 4辺それぞれの出入り口の配置 </summary>
@@ -22,6 +24,18 @@ public class MapPiece : MonoBehaviour
     private Direction _direction;
     /// <summary> 上側がどちらを向いているか </summary>
     public Direction Direction => _direction;
+
+    /// <summary>
+    /// 初期化処理
+    /// </summary>
+    /// <param name="isCentor">このピースが真ん中かどうか</param>
+    public void Initialize(bool isCentor)
+    {
+        if(_startingStation)
+        {
+            _startingStation.SetActive(isCentor);
+        }
+    }
 
     /// <summary>
     /// ピースを特定の方向に向かせる
