@@ -45,6 +45,12 @@ public class MapGenerator : MonoBehaviour
         var grid = MazeGenerator.Generate(size);
         var mapGrid = new MapPiece[size, size];
 
+        var centor = new Vector2(size, size);
+        BreakWall(ref grid, centor - Vector2.up);
+        BreakWall(ref grid, centor + Vector2.right);
+        BreakWall(ref grid, centor - Vector2.down);
+        BreakWall(ref grid, centor + Vector2.left);
+
         //x,yを網羅
         for(int y = _halfSize; y >= -_halfSize; y--)
         {
@@ -147,6 +153,16 @@ public class MapGenerator : MonoBehaviour
     private bool IsWall(bool[,] grid, Vector2 pos)
     {
         return grid[(int)pos.x, (int)pos.y];
+    }
+
+    /// <summary>
+    /// 特定の座標の壁を破壊する
+    /// </summary>
+    /// <param name="grid">マップデータ</param>
+    /// <param name="pos">破壊する座標</param>
+    private void BreakWall(ref bool[,] grid, Vector2 pos)
+    {
+        grid[(int)pos.x, (int)pos.y] = false;
     }
 
     /// <summary>
