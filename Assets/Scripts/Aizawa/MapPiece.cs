@@ -8,9 +8,15 @@ using UnityEngine;
 /// </summary>
 public class MapPiece : MonoBehaviour
 {
+    [SerializeField]
+    private PieceShape _shape;
     /// <summary> 4辺それぞれの出入り口の配置 </summary>
     [SerializeField]
     private PieceConnections _connections;
+
+    public PieceShape Shape => _shape;
+    /// <summary> 4辺それぞれの出入り口の配置 </summary>
+    public PieceConnections Connections => _connections;
 
     /// <summary> 上側がどちらを向いているか </summary>
     private Direction _direction;
@@ -35,11 +41,11 @@ public class MapPiece : MonoBehaviour
     /// <summary>
     /// 特定の方向へ任意の辺が繋がるように回転させる
     /// </summary>
-    /// <param name="perentDir">相手側の繋げる方向</param>
+    /// <param name="parentDir">相手側の繋げる方向</param>
     /// <param name="ownDir">自分側の繋げる方向</param>
-    public void Connect(Direction perentDir, Direction ownDir)
+    public void Connect(Direction parentDir, Direction ownDir)
     {
-        var perentI = (int)perentDir;
+        var perentI = (int)parentDir;
         var ownI = (int)ownDir;
 
         perentI = (perentI + 2) % 4;
@@ -48,6 +54,17 @@ public class MapPiece : MonoBehaviour
 
         var rot = transform.localEulerAngles;
         rot.z = rotValue * -90;
+        transform.localEulerAngles = rot;
+    }
+
+    /// <summary>
+    /// ピースを特定の方向に向かせる
+    /// </summary>
+    /// <param name="dir">向かせる方向</param>
+    public void RotTo(Direction dir)
+    {
+        var rot = transform.localEulerAngles;
+        rot.z = (int)dir * -90;
         transform.localEulerAngles = rot;
     }
 
