@@ -2,13 +2,30 @@ using UnityEngine;
 
 public class Soul : MonoBehaviour
 {
-    [SerializeField, Header("魂一個の獲得量")] int _amount;
-    public int Amount => _amount;
-    [SerializeField, Header("獲得量初期値")] int _initializeAmount;
-    private void Awake()
+    public enum SoulState
     {
-        Initialize(_initializeAmount);
+        Floating,
+        Absorption,
     }
+    /// <summary>
+    /// 魂一個の獲得量
+    /// </summary>
+    [SerializeField, Header("魂一個の獲得量")] 
+    private int _amount;
+    /// <summary>
+    /// 獲得量の初期値。
+    /// </summary>
+    [SerializeField, Header("獲得量初期値")]
+    private int _initializeAmount;
+    /// <summary>
+    /// 魂の移動状態
+    /// </summary>
+    [SerializeField, Header("魂の状態")]
+    private SoulState _soulStateEnum;
+
+    public int Amount => _amount;
+    public SoulState SoulStateEnum => _soulStateEnum;
+
     /// <summary>
     /// 獲得魂量初期化
     /// </summary>
@@ -22,7 +39,16 @@ public class Soul : MonoBehaviour
     /// </summary>
     public void Disabled()
     {
+        _soulStateEnum = SoulState.Floating;
         SoulManager.Instance.AddSoul(_amount);
         gameObject.SetActive(false);
+    }
+    /// <summary>
+    /// SoulStateのセッター
+    /// </summary>
+    /// <param name="state">セットするステート</param>
+    public void SetSoulState(SoulState state)
+    {
+        _soulStateEnum = state;
     }
 }

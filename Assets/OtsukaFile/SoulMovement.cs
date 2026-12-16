@@ -1,3 +1,4 @@
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -6,16 +7,28 @@ public class SoulMovement : MonoBehaviour
     /// <summary>
     /// 魂の速さ
     /// </summary>
-    [SerializeField,Header("速さ")] float _speed;
-    [SerializeField, Header("魂スクリプト")] Soul _soul;
+    [SerializeField, Header("速さ")]
+    private float _speed;
+    [SerializeField, Header("入ってなかったら入れる")] 
+    private Soul _soul;
     /// <summary>
     /// 吸い込まれる目的地
     /// </summary>
-    Transform _absorption;
+    private Transform _absorption;
+    private Vector2 _randomFloating;
+
+    public float Speed => _speed;
+    public Transform Absorption => _absorption;
+    public Vector2 RandomFloating => _randomFloating;
+    private void OnEnable()
+    {
+    }
+
     private void Update()
     {
         SoulChase();
     }
+
     /// <summary>
     /// 魂目的地の初期設定
     /// </summary>
@@ -24,19 +37,45 @@ public class SoulMovement : MonoBehaviour
     {
         _absorption = lanternTransform;
     }
+
     /// <summary>
     /// 魂を追従する処理
     /// </summary>
     public void SoulChase()
     {
-        float distance = Vector3.Distance(transform.position, _absorption.position);
-        if(distance >= 1)
+        if(_soul.SoulStateEnum == Soul.SoulState.Floating)
         {
-            transform.position = Vector3.MoveTowards(transform.position, _absorption.position, _speed * Time.deltaTime);
+            // 魂の浮遊状態追従
+            float distance = Vector2.Distance(transform.position, _randomFloating);
+            if (distance >= 1)
+            {
+                transform.position = Vector2.MoveTowards(transform.position, _randomFloating, Speed / 5 * Time.deltaTime);
+            }
+            else
+            {
+                _soul.SetSoulState(Soul.SoulState.Absorption);
+            }
         }
-        else
+        else if(_soul.SoulStateEnum == Soul.SoulState.Absorption)
         {
-            _soul.Disabled();
+            // 魂の吸収状態追従
+            float distance = Vector2.Distance(transform.position, _absorption.position);
+            if (distance >= 1)
+            {
+                transform.position = Vector2.MoveTowards(transform.position, _absorption.position, Speed * Time.deltaTime);
+            }
+            else
+            {
+                _soul.Disabled();
+            }
         }
+    }
+
+    /// <summary>
+    /// ランダムな浮遊位置を決めるメソッド
+    /// </summary>
+    public void SetRandomFloating()
+    {
+        _randomFloating = new Vector2(transform.position.x, transform.position.y) + new Vector2(Random.Range(-2f, 2f), Random.Range(-2f, 2f));
     }
 }

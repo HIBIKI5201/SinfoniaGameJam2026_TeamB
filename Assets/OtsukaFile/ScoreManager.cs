@@ -19,7 +19,7 @@ public class ScoreManager : MonoBehaviour
 
     private void OnEnable()
     {
-        Instance = this;
+        GameStart();
         _soulManager.OnSoulAcquired += AddScore;
     }
     private void OnDisable()
@@ -33,6 +33,7 @@ public class ScoreManager : MonoBehaviour
     private void AddScore(int amount)
     {
         _totalScore = Mathf.Clamp(_totalScore + amount, 0, 9999);
+        Debug.Log("総スコア" + _totalScore);
     }
     /// <summary>
     /// スコアを0に初期化

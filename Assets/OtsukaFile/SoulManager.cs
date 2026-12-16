@@ -35,6 +35,10 @@ public class SoulManager : MonoBehaviour
         Instance = this;
         Initialize();
     }
+    private void Awake()
+    {
+        GameStart();
+    }
 
     /// <summary>
     /// 魂を加算、減算する際に呼び出すメソッド
@@ -48,7 +52,7 @@ public class SoulManager : MonoBehaviour
             //獲得時
             OnSoulAcquired?.Invoke(amount);
             OnSoulChanged?.Invoke(_currentSoul);
-            Debug.Log(CurrentSoul);
+            Debug.Log("現在魂" + CurrentSoul);
         }
         else
         {
