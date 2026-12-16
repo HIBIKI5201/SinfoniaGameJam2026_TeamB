@@ -54,10 +54,23 @@ public class SoulSpawner : MonoBehaviour
     /// <param name="amount">取得魂量</param>
     public void SpawnSoulObjectPool(Vector2 position, int amount)
     {
-        float x = Random.Range(-5, 5);
-        float y = Random.Range(-5, 5);
-        //生成
-        GameObject obj = _soulPool.First(x => !x.activeSelf);
+        // 同じフレームの複数撃破では、回収前に次の5個が必要になる。
+        _soulPool ??= System.Array.Empty<GameObject>();
+        GameObject obj = _soulPool.FirstOrDefault(item => item != null && !item.activeSelf);
+        if (obj == null)
+        {
+            GameObject template = _soul != null ? _soul : _soulPool.FirstOrDefault(item => item != null);
+            if (template == null)
+            {
+                Debug.LogError("魂の生成元が未設定です。", this);
+                return;
+            }
+            obj = Instantiate(template, transform);
+            System.Array.Resize(ref _soulPool, _soulPool.Length + 1);
+            _soulPool[_soulPool.Length - 1] = obj;
+        }
+        // 複製元が吸収中でも、新しい魂は浮遊から始める。
+        obj.GetComponent<Soul>()?.SetSoulState(Soul.SoulState.Floating);
         obj.SetActive(true);
         obj.transform.position = position;
         //魂のSoulMovementコンポーネントを取得し、位置を指定する

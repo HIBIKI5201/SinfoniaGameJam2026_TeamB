@@ -49,6 +49,25 @@ namespace Yamamoto.Player
             return true;
         }
 
+        /// <summary>発射時の上方向だけ補正する。通常ジャンプの速さを制限しない。</summary>
+        public bool ApplyRecoil(Vector2 up, float addition, float minimum, float maximum)
+        {
+            if (IsMovementLocked || !isActiveAndEnabled) return false;
+            var filter = new ContactFilter2D { useTriggers = false };
+            filter.SetLayerMask(_groundLayers);
+            _collider.GetContacts(filter, _contacts);
+            foreach (var contact in _contacts)
+                if (contact.collider is TilemapCollider2D && Vector2.Dot(contact.normal, up) < -0.5f)
+                    return false;
+
+            Vector2 velocity = _body.linearVelocity;
+            float speed = Vector2.Dot(velocity, up);
+            if (speed >= maximum) return false;
+            float target = Mathf.Clamp(speed + addition, minimum, maximum);
+            _body.linearVelocity = velocity + up * (target - speed);
+            return true;
+        }
+
         [Header("地上（速度はユニット/秒、加減速はユニット/秒²）")]
         [SerializeField, Min(0f)] private float _groundSpeed = 5.5f;
         [SerializeField, Min(0f)] private float _groundAcceleration = 45f;

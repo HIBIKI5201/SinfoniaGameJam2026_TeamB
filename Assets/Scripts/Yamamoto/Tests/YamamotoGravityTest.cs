@@ -78,7 +78,7 @@ namespace Yamamoto.Tests
             if (keys.digit3Key.wasPressedThisFrame) ResetCourse(2);
             if (keys.digit4Key.wasPressedThisFrame) ResetCourse(3);
 
-            if (keys.spaceKey.wasPressedThisFrame) _lamp.SetScrollingEnabled(!_lamp.IsScrolling);
+            if (keys.tKey.wasPressedThisFrame) _lamp.SetScrollingEnabled(!_lamp.IsScrolling);
             if (keys.cKey.wasPressedThisFrame) _camera.SetRotationEnabled(_rotate = !_rotate);
             if (keys.zKey.wasPressedThisFrame) _camera.SetDivineEyeZoom(_wide = !_wide);
             if (keys.hKey.wasPressedThisFrame) _panel.SetActive(!_panel.activeSelf);
