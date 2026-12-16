@@ -16,6 +16,7 @@ public class SoulMovement : MonoBehaviour
     /// </summary>
     private Transform _absorption;
     private Vector2 _randomFloating;
+
     public float Speed => _speed;
     public Transform Absorption => _absorption;
     public Vector2 RandomFloating => _randomFloating;
