@@ -237,11 +237,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3048660876887552253, guid: 072ff5bcf599cd24dae7e768c29ef452, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 7.665
+      value: 1.22
       objectReference: {fileID: 0}
     - target: {fileID: 3048660876887552253, guid: 072ff5bcf599cd24dae7e768c29ef452, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.566
+      value: 7.56
       objectReference: {fileID: 0}
     - target: {fileID: 3048660876887552253, guid: 072ff5bcf599cd24dae7e768c29ef452, type: 3}
       propertyPath: m_LocalPosition.z
@@ -327,6 +327,34 @@ PrefabInstance:
       propertyPath: m_Name
       value: CrossPiece
       objectReference: {fileID: 0}
+    - target: {fileID: 4148684684326045236, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[24].m_Data
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 4148684684326045236, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[25].m_Data
+      value: 
+      objectReference: {fileID: 1616458605, guid: 7ff2b9508f0ccae46af6e5a15b87c353, type: 3}
+    - target: {fileID: 4148684684326045236, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[24].m_RefCount
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4148684684326045236, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[25].m_RefCount
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4148684684326045236, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_Tiles.Array.data[55].second.m_TileSpriteIndex
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 5852181391276900087, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_ChunkCullingBounds.x
+      value: 0.055600762
+      objectReference: {fileID: 0}
+    - target: {fileID: 5852181391276900087, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+      propertyPath: m_ChunkCullingBounds.y
+      value: 0.055555582
+      objectReference: {fileID: 0}
     - target: {fileID: 7152458069453320835, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
       propertyPath: m_LocalPosition.x
       value: 1.14705
@@ -372,6 +400,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
+--- !u!4 &1408446591 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3048660876887552253, guid: 072ff5bcf599cd24dae7e768c29ef452, type: 3}
+  m_PrefabInstance: {fileID: 966140076}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2073308366
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -572,13 +605,21 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2130389745613922509, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+      propertyPath: _isDead
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2130389745613922509, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+      propertyPath: _enemyState
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -3.73
+      value: 2.1
       objectReference: {fileID: 0}
     - target: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.48
+      value: 8.36
       objectReference: {fileID: 0}
     - target: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_LocalPosition.z
@@ -615,6 +656,14 @@ PrefabInstance:
     - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: _layer.m_Bits
       value: 68
+      objectReference: {fileID: 0}
+    - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+      propertyPath: _chasePosition
+      value: 
+      objectReference: {fileID: 1408446591}
+    - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+      propertyPath: _gravityDirectionName
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name

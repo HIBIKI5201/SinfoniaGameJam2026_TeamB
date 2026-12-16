@@ -173,7 +173,18 @@ public class EnemyMovement : MonoBehaviour
                 _rb.linearVelocityX = -_enemyData.CurrentSpeed;
             }
         }
-        else if (_gravityDirectionName == GravityDirectionName.Up)
+        else if (_gravityDirectionName == GravityDirectionName.Right)
+        {
+            if (_spriteRenderer.flipX == false)
+            {
+                _rb.linearVelocityY = _enemyData.CurrentSpeed;
+            }
+            else
+            {
+                _rb.linearVelocityY = -_enemyData.CurrentSpeed;
+            }
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Left)
         {
             if (_spriteRenderer.flipX == false)
             {
