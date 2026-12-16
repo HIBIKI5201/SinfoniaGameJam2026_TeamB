@@ -95,7 +95,7 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void RayCastFlip()
     {
-        Vector2 dir = new Vector2(_dirX, -1f).normalized;
+        Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
         Ray2D ray = new Ray2D(transform.position, dir * 5);
         RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
         Debug.DrawLine(ray.origin, hit.point, Color.red);
@@ -110,7 +110,7 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void HorizontalRayCastFlip()
     {
-        Vector2 dir = new Vector2(_dirX, 0).normalized;
+        Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
         Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
         RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
         Debug.DrawLine(ray.origin, hit.point, Color.blue);
@@ -151,14 +151,40 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void NomalMove()
     {
-        if (_spriteRenderer.flipX == false)
+        if(_gravityDirectionName == GravityDirectionName.Down)
         {
-            _rb.linearVelocityX = _enemyData.CurrentSpeed;
+            if (_spriteRenderer.flipX == false)
+            {
+                _rb.linearVelocityX = _enemyData.CurrentSpeed;
+            }
+            else
+            {
+                _rb.linearVelocityX = -_enemyData.CurrentSpeed;
+            }
         }
-        else
+        else if (_gravityDirectionName == GravityDirectionName.Up)
         {
-            _rb.linearVelocityX = -_enemyData.CurrentSpeed;
+            if (_spriteRenderer.flipX == false)
+            {
+                _rb.linearVelocityX = _enemyData.CurrentSpeed;
+            }
+            else
+            {
+                _rb.linearVelocityX = -_enemyData.CurrentSpeed;
+            }
         }
+        else if (_gravityDirectionName == GravityDirectionName.Up)
+        {
+            if (_spriteRenderer.flipX == false)
+            {
+                _rb.linearVelocityY = _enemyData.CurrentSpeed;
+            }
+            else
+            {
+                _rb.linearVelocityY = -_enemyData.CurrentSpeed;
+            }
+        }
+        
     }
 
     /// <summary>
