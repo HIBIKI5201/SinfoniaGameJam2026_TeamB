@@ -23,6 +23,7 @@ public class ComboManager : MonoBehaviour
     /// </summary>
     [SerializeField, Header("コンボ制限時間")]
     private float _comboMaxTimer;
+    private bool _isComboActive = false;
 
     public int ComboCount => _comboCount;
     public float ComboAddPiler => _comboAddPiler;
@@ -34,14 +35,28 @@ public class ComboManager : MonoBehaviour
     {
         
     }
+
+    /// <summary>
+    /// コンボ数を加算するメソッド
+    /// </summary>
+    /// <param name="comboCountAdd"></param>
     public void AddComboCount(int comboCountAdd)
     {
+        if(!_isComboActive)
+        {
+            _isComboActive = true;
+        }
         _comboCount = Mathf.Clamp(_comboCount + comboCountAdd, 0, 9999);
     }
+
+    /// <summary>
+    /// 初期化
+    /// </summary>
     public void Initialize()
     {
         _comboCount = 0;
     }
+
     /// <summary>
     /// コンボ倍率追加
     /// </summary>
@@ -50,6 +65,7 @@ public class ComboManager : MonoBehaviour
     {
         _comboAddPiler += addPiler;
     }
+
     /// <summary>
     /// コンボ制限時間のリセット
     /// </summary>
@@ -57,6 +73,7 @@ public class ComboManager : MonoBehaviour
     {
         _comboTimer = 0f;
     }
+
     /// <summary>
     /// コンボ成功時の処理
     /// </summary>
@@ -66,12 +83,13 @@ public class ComboManager : MonoBehaviour
         AddComboCount(comboCountAdd);
         ComboTimeReset();
     }
+
     /// <summary>
     ///コンボ制限時間の更新
     /// </summary>
     public void UpdateComboTimer()
     {
-        if(_comboTimer < _comboMaxTimer)
+        if(_comboTimer < _comboMaxTimer && _isComboActive)
         {
             _comboTimer += Time.deltaTime;
         }
@@ -82,6 +100,7 @@ public class ComboManager : MonoBehaviour
     /// </summary>
     public void MissCombo()
     {
+        _isComboActive = false;
         _comboCount = 0;
     }
 
