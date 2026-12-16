@@ -145,6 +145,7 @@ GameObject:
   - component: {fileID: 3852929138699377900}
   - component: {fileID: 2417403369720344018}
   - component: {fileID: 8996383718577765080}
+  - component: {fileID: 1806883202534376650}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -183,7 +184,7 @@ Rigidbody2D:
   m_Mass: 1
   m_LinearDamping: 0
   m_AngularDamping: 0.05
-  m_GravityScale: 3
+  m_GravityScale: 0
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -415,6 +416,7 @@ MonoBehaviour:
   _maxSlopeAngle: 45
   _seamDistance: 0.04
   _visual: {fileID: 8667047119411198882}
+  _gravityAcceleration: 29.43
 --- !u!114 &8996383718577765080
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -427,3 +429,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42b744d3dc4730b408a01eabf14e8d53, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerMovementInput
+--- !u!114 &1806883202534376650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01c5b10c070578a4dbdda3bb2652105e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.GravityController
+  _rotationSeconds: 0.2
+  _maxCorrection: 0.65
