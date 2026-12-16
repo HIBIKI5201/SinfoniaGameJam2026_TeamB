@@ -3,7 +3,9 @@ using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
 using UnityEngine.Android;
+using UnityEngine.Tilemaps;
 using static UnityEditor.IMGUI.Controls.PrimitiveBoundsHandle;
+using static UnityEngine.LowLevelPhysics2D.PhysicsShape;
 
 public class EnemyMovement : MonoBehaviour
 {
@@ -32,10 +34,17 @@ public class EnemyMovement : MonoBehaviour
     [SerializeField, Header("入ってなかったら入れる")] 
     private SpriteRenderer _spriteRenderer;
     [SerializeField, Min(0f), Tooltip("プレイヤー専用の重力加速度（ユニット/秒²）")]
-    private float _gravityAcceleration = 29.43f;
+    private float _gravityAcceleration = 29.43f; 
+    [SerializeField, Min(0f), Tooltip("足裏から地形の継ぎ目を確認する距離（ユニット）")]
+    private float _seamDistance = 0.04f; 
+    [SerializeField, Tooltip("このレイヤー上のTilemapCollider2Dだけを地形にする")]
+    private LayerMask _groundLayers = 1;
     [SerializeField, Header("重力方向Enum")]
     private GravityDirectionName _gravityDirectionName;
-    [SerializeField, Header("重力方向")]
+    private List<ContactPoint2D> _contactPoints = new List<ContactPoint2D>(8);
+    private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(4);
+    [SerializeField, Range(0f, 89f)]
+    private float _maxSlopeAngle = 45f;
     private Vector2 _gravityCurrent;
     public Vector2 _gravityDirection =new Vector2(0, -1);
 
@@ -44,7 +53,7 @@ public class EnemyMovement : MonoBehaviour
     public Vector2 UpDirection => -GravityDirection; //(0, 1)
 
     public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
-    private bool _isGrounded;
+    private BoxCollider2D _collider;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
     ///レイキャストの線の方向に使う</summary>
@@ -52,7 +61,6 @@ public class EnemyMovement : MonoBehaviour
 
     public Transform ChasePosition => _chasePosition;
     public Vector2 GravityCurrent => _gravityCurrent;
-    public bool IsGrounded => _isGrounded;
     private void Awake()
     {
         if(_gravityDirectionName == GravityDirectionName.Down)
@@ -79,6 +87,37 @@ public class EnemyMovement : MonoBehaviour
     void FixedUpdate()
     {
         StateToMove();
+    }
+
+
+    public bool IsGroundedCheck()
+    {
+        _collider = GetComponent<BoxCollider2D>();
+        var filter = new ContactFilter2D { useTriggers = false };
+        ;
+        _collider.GetContacts(_contactPoints);
+        float minDot = Mathf.Cos(_maxSlopeAngle * Mathf.Deg2Rad);
+        foreach (var contact in _contactPoints)
+        {
+            if (!(contact.collider is TilemapCollider2D)) continue;
+            if (Vector2.Dot(contact.normal, -_gravityCurrent) > minDot) continue;
+            if (Vector2.Dot(_rb.linearVelocity, contact.normal) > 0.01f) continue;
+            return true;
+        }
+        if(!IsGroundedCheck() || _contactPoints.Count <= 0) return false;
+        Vector2 size = _collider.size * (Vector2)transform.lossyScale;
+        Vector2 center = _rb.position + _gravityCurrent * (size.y * 0.25f);
+        Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
+        float distance = size.y * 0.25f - strip.y * 0.5f + _seamDistance;
+        Physics2D.BoxCast(center, strip, transform.rotation.z, _gravityCurrent,
+            filter, _hits, distance);
+        foreach (RaycastHit2D hit in _hits)
+        {
+            // 開始時点で壁と重なると、法線にキャストの逆方向が返るため除く。
+            if (hit.distance > 0f && hit.collider is TilemapCollider2D &&
+                Vector2.Dot(hit.normal, -_gravityCurrent) >= minDot) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -203,9 +242,19 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void ChaseMove()
     {
-        float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
-        _spriteRenderer.flipX = sigh < 0;
-        _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
+        if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+        {
+
+            float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
+            _spriteRenderer.flipX = sigh < 0;
+            _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
+        }
+        else if (_gravityDirectionName == GravityDirectionName.Right || _gravityDirectionName == GravityDirectionName.Left)
+        {
+            float sigh = Mathf.Sign(_chasePosition.position.y - transform.position.y);
+            _spriteRenderer.flipX = sigh < 0;
+            _rb.linearVelocityY = _enemyData.CurrentSpeed * sigh;
+        }
     }
 
     /// <summary>
@@ -221,8 +270,11 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void Jump()
     {
-        _isGrounded = false;
-        _rb.AddForce(Vector2.up * 10, ForceMode2D.Impulse);
+        if(IsGroundedCheck())
+        {
+            Debug.Log("来た");
+            _rb.AddForce(_gravityCurrent * 10, ForceMode2D.Impulse);
+        }
     }
     /// <summary>
     /// Applies manual downward gravity to the enemy while it is airborne.
@@ -231,7 +283,7 @@ public class EnemyMovement : MonoBehaviour
     public void UseManualGravity()
     {
         Vector2 dir = Vector2.down;
-        if (!_isGrounded)
+        if (!IsGroundedCheck())
         {
             _rb.AddForce(GravityCurrent * (_gravityAcceleration * _rb.mass));
         }
