@@ -99,6 +99,7 @@ public class MapGenerator : MonoBehaviour
                     //ピースを生成
                     var newPiece = Instantiate(pieces[Random.Range(0, pieces.Count)], new Vector2(x, y) * _piecesSpace, Quaternion.identity, transform).GetComponent<MapPiece>();
                     newPiece.RotTo(shapeDir);
+                    newPiece.Initialize(gridPos == centor);
                     mapGrid[(int)pos.x, (int)pos.y] = newPiece;
                 }
             }
