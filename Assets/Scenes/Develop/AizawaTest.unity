@@ -426,6 +426,17 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &908106232 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
+  m_PrefabInstance: {fileID: 1681527675}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 858ede31418ba47f9b5230404618826f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapGenerator
 --- !u!1 &938794474
 GameObject:
   m_ObjectHideFlags: 0
@@ -563,17 +574,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &1232672627 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-  m_PrefabInstance: {fileID: 6267724643093372980}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 858ede31418ba47f9b5230404618826f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MapGenerator
 --- !u!1 &1426034905
 GameObject:
   m_ObjectHideFlags: 0
@@ -657,7 +657,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1232672627}
+      - m_Target: {fileID: 908106232}
         m_TargetAssemblyTypeName: MapGenerator, Assembly-CSharp
         m_MethodName: Generate
         m_Mode: 1
@@ -834,7 +834,7 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!1001 &6267724643093372980
+--- !u!1001 &1681527675
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -844,11 +844,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.00409
       objectReference: {fileID: 0}
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -3.00432
       objectReference: {fileID: 0}
     - target: {fileID: 2917092541788735053, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_LocalPosition.z
@@ -882,42 +882,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: _halfSize
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: _piecePrefab.Array.size
-      value: 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: _piecePrefabs.Array.size
-      value: 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefab.Array.data[0]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: b832ccb65c5094d18b0ed4e3515f6676, type: 3}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefab.Array.data[1]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: 73785b889524949389501ac39c8b6fe6, type: 3}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefab.Array.data[2]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: 89e3f1852b3864c62bcc58eae7a0a89a, type: 3}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefab.Array.data[3]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: a17ee101a22d24e55b3736755c054ffc, type: 3}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefab.Array.data[4]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: 22138cc3d06074b378a00157ce70745b, type: 3}
-    - target: {fileID: 4451855261098068546, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
-      propertyPath: '_piecePrefabs.Array.data[5]'
-      value: 
-      objectReference: {fileID: 278679578135266403, guid: c1d4d6f9cad8a4d54aecb9b66fd22d41, type: 3}
     - target: {fileID: 5277605245008980861, guid: fd3b182fd549d448a9c9bf40f9e50075, type: 3}
       propertyPath: m_Name
       value: MapGenerator
@@ -936,4 +900,4 @@ SceneRoots:
   - {fileID: 767128601}
   - {fileID: 102802750}
   - {fileID: 617505287}
-  - {fileID: 6267724643093372980}
+  - {fileID: 1681527675}
