@@ -44,5 +44,59 @@ namespace Yamamoto.Player
         [Min(0)] public float rise = 0.82f;
         [Min(0)] public float spread = 0.46f;
         [Min(0)] public float particleSize = 0.054f;
+
+        [Header("重力変更・画面上の回転矢印")]
+        public TurnEffect turn = new TurnEffect();
+
+        [Header("進路変更・カンテラから流れる山形")]
+        public RouteEffect route = new RouteEffect();
+
+        [System.Serializable]
+        public sealed class TurnEffect
+        {
+            [Tooltip("重力変更を受け付けたときの表示")] public bool enabled = true;
+            [Min(0.01f), Tooltip("表示時間（秒）")] public float seconds = 0.5f;
+            [Min(1), Tooltip("プレイヤーの当たり判定の高さに対する外径の倍率")] public float diameter = 2f;
+            [Min(0), Tooltip("画面上の回転量（度）。向きは入力に従う")] public float degrees = 360f;
+            [Range(1, 4), Tooltip("減速の指数。1で等速、2で二次のEase Out")] public float easing = 2f;
+            [Range(0.04f, 0.25f), Tooltip("外半径に対する帯の幅")] public float thickness = 0.13f;
+            [Range(0.18f, 0.5f), Tooltip("外半径に対する矢尻の長さ")] public float head = 0.35f;
+            [Range(5, 90), Tooltip("矢尻の先から次の弧までの角度")] public float gap = 26f;
+            [Min(0), Tooltip("出現にかける秒数")] public float fadeIn = 0.05f;
+            [Min(0), Tooltip("終了までに薄くなる秒数")] public float fadeOut = 0.15f;
+            public Ink colors = new Ink(new Color32(168, 85, 247, 255), new Color32(216, 180, 254, 255));
+        }
+
+        [System.Serializable]
+        public sealed class RouteEffect
+        {
+            [Tooltip("神の目で実際に進路を変更したときの表示")] public bool enabled = true;
+            [Min(0.01f), Tooltip("3つを表示し終えるまでの合計秒数")] public float seconds = 0.75f;
+            [Tooltip("カンテラに近い順にX・Y・Z。1080p基準の高さ（px）")]
+            public Vector3 sizes = new Vector3(32, 48, 64);
+            [Min(0), Tooltip("山形と次の山形の間隔（px）")] public float gap = 12f;
+            [Min(0), Tooltip("次の山形が現れるまでの秒数")] public float stagger = 0.08f;
+            [Min(0), Tooltip("カンテラ中心から最初の山形中心までの距離（px）")] public float offset = 138f;
+            [Min(0), Tooltip("各山形の移動距離（px）")] public float travel = 80f;
+            [Range(1, 4), Tooltip("移動の減速指数。1で等速")] public float easing = 1.5f;
+            [Min(0), Tooltip("終了までに薄くなる秒数")] public float fadeOut = 0.2f;
+            public Ink colors = new Ink(new Color32(255, 149, 0, 255), new Color32(255, 213, 79, 255));
+        }
+
+        [System.Serializable]
+        public sealed class Ink
+        {
+            [Tooltip("矢印の色")] public Color fill;
+            [Tooltip("縁取りの色")] public Color outline = Color.white;
+            [Range(0, 6), Tooltip("1080p基準の縁取り幅（px）")] public float width = 2f;
+            [Tooltip("周囲の光の色")] public Color glow;
+            [Range(0, 2), Tooltip("Bloomを使わない光の強さ")] public float intensity = 0.65f;
+
+            public Ink(Color body, Color light)
+            {
+                fill = body;
+                glow = light;
+            }
+        }
     }
 }

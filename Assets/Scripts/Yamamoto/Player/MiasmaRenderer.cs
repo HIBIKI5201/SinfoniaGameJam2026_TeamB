@@ -25,6 +25,9 @@ namespace Yamamoto.Player
         private Material _material;
         private ParticleSystem _lights;
         private CanteraAura _aura;
+        private DirectionVfx _directions;
+        private GravityController _gravity;
+        private BoxCollider2D _player;
         private float _confirmed, _blink, _flow, _emission;
         private uint _sequence;
 
@@ -36,6 +39,7 @@ namespace Yamamoto.Player
             _indicator = Instantiate(_indicator);
             _aura = new CanteraAura(transform, _indicator);
             _material = new Material(_shader);
+            _directions = new DirectionVfx(_material, _indicator);
             _mesh = new Mesh
             {
                 name = "Activity area",
@@ -77,9 +81,13 @@ namespace Yamamoto.Player
             Detach();
             _eye = eye;
             _lamp = lamp;
+            _directions.Clear(_eye != null ? _eye.DirectionChanges : 0);
             if (_eye == null) return;
             _eye.OnDivineEyeStateChanged += Blink;
             _eye.DirectionConfirmed += Confirm;
+            _gravity = eye.GetComponent<GravityController>();
+            _player = eye.GetComponent<BoxCollider2D>();
+            _gravity.TurnStarted += _directions.Turn;
             var shared = _eye.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
             _lights.GetComponent<ParticleSystemRenderer>().sharedMaterial = shared;
             _aura.Bind(shared);
@@ -87,6 +95,7 @@ namespace Yamamoto.Player
 
         private void Detach()
         {
+            if (_gravity != null) _gravity.TurnStarted -= _directions.Turn;
             if (_eye == null) return;
             _eye.OnDivineEyeStateChanged -= Blink;
             _eye.DirectionConfirmed -= Confirm;
@@ -99,7 +108,11 @@ namespace Yamamoto.Player
             else _emission = 1;
         }
 
-        private void Confirm(Vector2 direction) => _confirmed = _indicator.flashSeconds;
+        private void Confirm(Vector2 direction)
+        {
+            _confirmed = _indicator.flashSeconds;
+            _directions.Confirm(direction, _eye.DirectionChanges);
+        }
 
         private void ClearLights()
         {
@@ -114,6 +127,7 @@ namespace Yamamoto.Player
             _blink = _confirmed = _flow = 0;
             _sequence = 0;
             _aura?.Clear();
+            _directions?.Clear(_eye != null ? _eye.DirectionChanges : 0);
             Warning = Vector4.zero;
         }
 
@@ -203,6 +217,8 @@ namespace Yamamoto.Player
             Warning = Strength(frame);
             var axes = _view.ScreenAxes;
             var dir = _lamp.MoveDirection;
+            _directions.Draw(axes, _detector.PlayerCenter - (Vector2)_view.transform.position,
+                _player.size.y * Mathf.Abs(_player.transform.lossyScale.y), 540f / size);
             _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 ? 1 : 0, _flow));
             _material.SetVector("_Angles", new Vector4(previous.x, previous.y, target.x, target.y));
             _material.SetVector("_Warning", Warning);

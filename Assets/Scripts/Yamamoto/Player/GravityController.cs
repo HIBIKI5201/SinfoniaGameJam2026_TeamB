@@ -35,6 +35,9 @@ namespace Yamamoto.Player
         /// <summary>途中角も含め、方向が変化したときに新しい重力の単位ベクトルを通知。</summary>
         public event Action<Vector2> OnGravityDirectionChanged;
 
+        // 事前検査を通った回転につき1回。途中で経路が塞がった場合は0で演出を止める。
+        internal event Action<int> TurnStarted;
+
         /// <summary>現在の中心で90度回転できるか事前検査し、成功時だけ開始する。</summary>
         /// <param name="quarterTurns">反時計回りは+1、時計回りは-1。</param>
         /// <returns>開始時はtrue。拒否した要求は持ち越さない。</returns>
@@ -58,6 +61,7 @@ namespace Yamamoto.Player
             _returning = false;
             IsRotating = true;
             LastResult = TurnResult.Turning;
+            TurnStarted?.Invoke(quarterTurns);
             return true;
         }
 
@@ -144,6 +148,7 @@ namespace Yamamoto.Player
 
         private void CancelTurn(float current)
         {
+            if (!_returning) TurnStarted?.Invoke(0);
             // 往路の残量がなくても復帰できるよう、逆経路には独立した上限を設ける。
             // 動く障害物に挟まれている間も、姿勢と方向を揃えたまま毎回再検査する。
             if (!_clearance.TryPath(_body.position, current, _from, _maxCorrection, out Vector2 position, out float cost))

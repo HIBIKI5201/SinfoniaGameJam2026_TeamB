@@ -45,3 +45,36 @@ MonoBehaviour:
   rise: 0.82
   spread: 0.46
   particleSize: 0.054
+  turn:
+    enabled: 1
+    seconds: 0.5
+    diameter: 2
+    degrees: 360
+    easing: 2
+    thickness: 0.13
+    head: 0.35
+    gap: 26
+    fadeIn: 0.05
+    fadeOut: 0.15
+    colors:
+      fill: {r: 0.65882355, g: 0.33333334, b: 0.96862745, a: 1}
+      outline: {r: 1, g: 1, b: 1, a: 1}
+      width: 2
+      glow: {r: 0.84705883, g: 0.7058824, b: 0.99607843, a: 1}
+      intensity: 0.65
+  route:
+    enabled: 1
+    seconds: 0.75
+    sizes: {x: 32, y: 48, z: 64}
+    gap: 12
+    stagger: 0.08
+    offset: 138
+    travel: 80
+    easing: 1.5
+    fadeOut: 0.2
+    colors:
+      fill: {r: 1, g: 0.58431375, b: 0, a: 1}
+      outline: {r: 1, g: 1, b: 1, a: 1}
+      width: 2
+      glow: {r: 1, g: 0.8352941, b: 0.30980393, a: 1}
+      intensity: 0.65

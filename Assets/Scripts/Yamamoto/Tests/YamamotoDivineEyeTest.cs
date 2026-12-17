@@ -346,6 +346,12 @@ namespace Yamamoto.Tests
                 for (int i = 0; i < 9; i++)
                     if (k[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { ResetZone(i + 1); return; }
                 if (k.rKey.wasPressedThisFrame) { ResetZone(Zone); return; }
+                if (k.f8Key.wasPressedThisFrame)
+                {
+                    var visuals = _effects.Indicator;
+                    bool enabled = !(visuals.turn.enabled || visuals.route.enabled);
+                    visuals.turn.enabled = visuals.route.enabled = enabled;
+                }
                 if (k.hKey.wasPressedThisFrame) ShowPanel = !ShowPanel;
                 if (k.pKey.wasPressedThisFrame && !_player.Ended) Pause(!_paused);
             }
@@ -452,7 +458,7 @@ namespace Yamamoto.Tests
             Panel(new Rect(14, 804, 1572, 82),
                 "1 Basic     2 Zoom     3 Direction     4 Gravity     5 Area     6 Shooting     7 Miasma     8 Route     9 Stress     0 Integration\n" +
                 "F / RMB Eye   WASD Choose   Q / E Rotate    A / D Move    W / Space Jump + Boots   LMB Focus    G +100 souls\n" +
-                "H HUD    P Pause    R Reset    T Scroll    V Death    B Light    M Hit    N Knockback    X End");
+                "H HUD    P Pause    R Reset    T Scroll    V Death    B Light    M Hit    N Knockback    X End    F8 VFX " + (_effects.Indicator.turn.enabled || _effects.Indicator.route.enabled ? "ON" : "OFF"));
             GUI.matrix = old;
         }
 
