@@ -32,11 +32,12 @@ namespace Yamamoto.Player
                 _input.TrackPause();
                 return;
             }
-            if (!_movement.isActiveAndEnabled || !_observer.isActiveAndEnabled ||
+            if (_movement.IsMovementLocked || !_movement.isActiveAndEnabled || !_observer.isActiveAndEnabled ||
                 (_shooter != null && _shooter.Ended))
             {
                 _movement.SetHorizontalInput(0f);
                 _movement.ClearJumpInput();
+                _input.TrackPause();
                 _input.RequireRelease();
                 return;
             }

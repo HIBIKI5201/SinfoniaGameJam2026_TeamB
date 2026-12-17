@@ -150,7 +150,7 @@ namespace Yamamoto.Player
             filter.SetLayerMask(_groundLayers);
             _collider.GetContacts(filter, _contacts);
             foreach (var contact in _contacts)
-                if (contact.collider is TilemapCollider2D && Vector2.Dot(contact.normal, up) < -0.5f)
+                if (IsTerrain(contact.collider) && Vector2.Dot(contact.normal, up) < -0.5f)
                     return false;
 
             Vector2 velocity = _body.linearVelocity;
@@ -180,7 +180,7 @@ namespace Yamamoto.Player
 
         [Header("ジャンプ・接地")]
         [SerializeField, Min(0.01f), Tooltip("ジャンプの力積（N·s）")] private float _jumpImpulse = 10.5f;
-        [SerializeField, Tooltip("このレイヤー上のTilemapCollider2Dだけを地形にする")]
+        [SerializeField, Tooltip("このレイヤー上のTilemapとそのCompositeだけを地形にする")]
         private LayerMask _groundLayers = 1;
         [SerializeField, Range(0f, 89f)] private float _maxSlopeAngle = 45f;
         [SerializeField, Range(0f, 0.15f), Tooltip("歩行中に足裏の小さな隙間を調べる距離（ユニット）")]
@@ -277,6 +277,23 @@ namespace Yamamoto.Player
         // 物理衝突で止められた速度を、次の発動で復活させない。
         private Vector2 _knockback;
         private DivineEyeController _eye;
+        // 旧ピースと、同じオブジェクト上で地形を合成する新ピースの両方を扱う。
+        internal static bool IsTerrain(Collider2D surface) =>
+            surface is TilemapCollider2D ||
+            surface is CompositeCollider2D && surface.TryGetComponent<TilemapCollider2D>(out _);
+
+        private bool _damageImpulse;
+        private float _damageDecay;
+
+        internal void StartDamageImpulse(Vector2 velocity, float decay)
+        {
+            ResetKnockback();
+            _body.linearVelocity = Vector2.zero;
+            ApplyKnockback(velocity);
+            _damageDecay = Mathf.Max(1f, decay);
+            _damageImpulse = true;
+        }
+
         public Vector2 KnockbackVelocity => _knockback;
         internal float EyeGravityMultiplier { get; set; } = 1f;
 
@@ -291,6 +308,7 @@ namespace Yamamoto.Player
         internal void ResetKnockback()
         {
             _knockback = Vector2.zero;
+            _damageImpulse = false;
             ResetMotionState();
         }
 
@@ -379,6 +397,17 @@ namespace Yamamoto.Player
 
             Vector2 right = Axes.RightDirection;
             Vector2 velocity = _body.linearVelocity;
+            // 被弾時だけ専用の減衰を使い、壁で失った速度を再適用しない。
+            if (_damageImpulse && _knockback != Vector2.zero)
+            {
+                Vector2 reduced = Vector2.MoveTowards(_knockback, Vector2.zero, _damageDecay * dt);
+                velocity += reduced - _knockback;
+                _knockback = reduced;
+                _body.linearVelocity = velocity;
+                // 操作復帰後の残りの外力に、無入力の歩行ブレーキを重ねない。
+                if (IsMovementLocked || HorizontalInput == 0f) rate = 0f;
+            }
+            else _damageImpulse = false;
             float current = Vector2.Dot(velocity, right);
             float next = Mathf.MoveTowards(current, HorizontalInput * speed, rate * Time.fixedDeltaTime);
             // 速度全体を作り直さず、重力に直交する成分の差だけを適用する。
@@ -427,7 +456,7 @@ namespace Yamamoto.Player
 
             foreach (ContactPoint2D contact in _contacts)
             {
-                if (!(contact.collider is TilemapCollider2D)) continue;
+                if (!IsTerrain(contact.collider)) continue;
                 if (Vector2.Dot(contact.normal, up) < minDot) continue;
                 if (Vector2.Dot(_body.linearVelocity, contact.normal) > 0.01f) continue;
                 return true;
@@ -476,7 +505,8 @@ namespace Yamamoto.Player
         private bool SupportedHit(Vector2 up, float minDot)
         {
             foreach (RaycastHit2D hit in _hits)
-                if (hit.distance > 0f && Vector2.Dot(hit.normal, up) >= minDot) return true;
+                if (hit.distance > 0f && IsTerrain(hit.collider) &&
+                    Vector2.Dot(hit.normal, up) >= minDot) return true;
             return false;
         }
     }

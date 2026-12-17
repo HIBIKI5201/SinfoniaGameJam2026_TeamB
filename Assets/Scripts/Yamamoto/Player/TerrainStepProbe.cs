@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Tilemaps;
 
 namespace Yamamoto.Player
 {
@@ -25,7 +24,7 @@ namespace Yamamoto.Player
             bool support = false, blocked = false;
             foreach (var contact in contacts)
             {
-                if (!(contact.collider is TilemapCollider2D)) continue;
+                if (!PlayerMovement.IsTerrain(contact.collider)) continue;
                 if (Vector2.Dot(contact.normal, up) >= 0.70711f) support = true;
                 if (Vector2.Dot(contact.normal, forward) > -0.9f) continue;
                 if (Vector2.Dot(contact.point - foot, up) > limit + 0.01f) return 0f;
@@ -41,7 +40,7 @@ namespace Yamamoto.Player
             foreach (var hit in _hits)
             {
                 if (hit.collider.attachedRigidbody == body) continue;
-                if (hit.distance <= 0f || !(hit.collider is TilemapCollider2D) ||
+                if (hit.distance <= 0f || !PlayerMovement.IsTerrain(hit.collider) ||
                     Vector2.Dot(hit.normal, up) < 0.70711f) return 0f;
                 rise = Vector2.Dot(hit.point - foot, up);
                 break;

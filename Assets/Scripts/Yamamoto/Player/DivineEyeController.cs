@@ -9,6 +9,8 @@ namespace Yamamoto.Player
     public sealed class DivineEyeController : MonoBehaviour
     {
         [SerializeField] private DivineEyeSettings _settings;
+        [SerializeField, Min(0f), Tooltip("進路確定後の待ち時間（秒）。神の目の再発動時間は別設定")]
+        private float _directionDelay = 5f;
         public DivineEyeSettings Settings => _settings;
         public bool IsDivineEyeActive { get; private set; }
         public float Remaining => Mathf.Max(0f, (float)(_nextActivation - Time.timeAsDouble));
@@ -49,6 +51,7 @@ namespace Yamamoto.Player
             _gravity = GetComponent<GravityController>();
             _input = GetComponent<PlayerInputHandler>();
             _settings = _settings != null ? Instantiate(_settings) : ScriptableObject.CreateInstance<DivineEyeSettings>();
+            _settings.directionDelay = _directionDelay;
         }
 
         public void Bind(CanteraController lamp, CameraController camera)
@@ -75,7 +78,7 @@ namespace Yamamoto.Player
 
         public bool TrySelectMoveDirection(Vector2 screenMoveDirection)
         {
-            if (!IsDivineEyeActive || !DirectionReady || Time.timeScale == 0f) return false;
+            if (_movement.IsMovementLocked || !IsDivineEyeActive || !DirectionReady || Time.timeScale == 0f) return false;
             Vector2 before = _lamp.MoveDirection;
             var axes = _camera != null ? _camera.ScreenAxes : _gravity.Axes;
             if (!_lamp.TrySetScreenDirection(screenMoveDirection, axes)) return false;
@@ -91,7 +94,7 @@ namespace Yamamoto.Player
             return TrySet(false);
         }
 
-        // 検証シーンで次の分岐を待たずに試すための操作。
+        // 超強化の発動時、または検証シーンの進路リセットで一度だけ呼ぶ。
         internal void RestoreDirection()
         {
             if (!_ended) _nextDirection = 0;

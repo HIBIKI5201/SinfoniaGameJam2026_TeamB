@@ -44,6 +44,7 @@ namespace Yamamoto.Player
         private DivineEyeController _eye;
         private Camera _camera;
         private CameraController _follow;
+        internal MiasmaDetector Area => _follow != null ? _follow.GetComponent<MiasmaDetector>() : null;
         private SoulManager _souls;
         private RosaryCrosshair _reticle;
         private PlayerShootingVFX _effects;
@@ -52,12 +53,54 @@ namespace Yamamoto.Player
         private bool _jumped;
         private int _commandFrame = -1;
         private float _chestX;
+        private const int MaxPool = 192;
+        private int _credit;
+        private LastStandProfile _profile;
+        private PlayerDamageVfx _damageVfx;
+        private (int power, float interval, float lifetime) _normalBoots;
+        private (int power, float charge, float lifetime, int cost) _normalRosary;
+
+        public int NextBootsCost => _profile == null ? _boots.cost : _credit > 0 ? 0 : _profile.bootsCost;
+        public int LastPayment { get; private set; }
+
+        // Awakeで複製した設定だけを更新。既に飛んでいる弾の威力と寿命は発射時に確定済み。
+        internal void SetProfile(LastStandProfile profile)
+        {
+            CancelCharge();
+            _credit = 0;
+            if (_profile == null)
+            {
+                _normalBoots = (_boots.power, _boots.interval, _boots.lifetime);
+                _normalRosary = (_rosary.power, _rosary.chargeSeconds, _rosary.lifetime, _rosary.cost);
+            }
+            _profile = profile;
+            int multiplier = profile?.powerMultiplier ?? 1;
+            _boots.power = _normalBoots.power * multiplier;
+            _boots.interval = profile?.bootsInterval ?? _normalBoots.interval;
+            _boots.lifetime = profile?.lifetime ?? _normalBoots.lifetime;
+            _rosary.power = _normalRosary.power * multiplier;
+            _rosary.chargeSeconds = profile?.rosaryCharge ?? _normalRosary.charge;
+            _rosary.lifetime = profile?.lifetime ?? _normalRosary.lifetime;
+            _rosary.cost = profile?.rosaryCost ?? _normalRosary.cost;
+        }
+
+        internal void RefreshTint()
+        {
+            foreach (var shot in _active) Tint(shot);
+        }
+
+        private void Tint(SoulShot shot)
+        {
+            if (_damageVfx != null)
+                shot.Tint(_damageVfx);
+        }
 
         private void Awake()
         {
             _movement = GetComponent<PlayerMovement>();
             _gravity = GetComponent<GravityController>();
             _effects = GetComponent<PlayerShootingVFX>();
+            _damageVfx = GetComponent<PlayerDamageVfx>();
             _eye = GetComponent<DivineEyeController>();
             if (_eye != null) _eye.OnDivineEyeStateChanged += OnEyeChanged;
             _chestX = _chest.parent.localPosition.x;
@@ -97,7 +140,7 @@ namespace Yamamoto.Player
         {
             foreach (var shot in _pool)
                 if (!shot.Active && shot.Rosary == rosary) return shot;
-            return CreateShot(rosary);
+            return _pool.Count < MaxPool ? CreateShot(rosary) : null;
         }
 
         internal void Submit(PlayerCommands input, bool grounded, bool jumped)
@@ -126,7 +169,7 @@ namespace Yamamoto.Player
             }
             ResolveContracts?.Invoke(_souls);
             if (Ended) return;
-            if (_gravity.IsDivineEyeActive || _commandFrame != Time.frameCount)
+            if (_movement.IsMovementLocked || _gravity.IsDivineEyeActive || _commandFrame != Time.frameCount)
             {
                 CancelCharge();
                 _effects.Tick(0f, false, _boots.circleWidth);
@@ -158,7 +201,7 @@ namespace Yamamoto.Player
 
         private void FireBoots(double now, PlayerAxes axes)
         {
-            if (_souls.CurrentSoul < _boots.cost)
+            if (_souls.CurrentSoul < NextBootsCost)
             {
                 _feet.Insufficient(now);
                 return;
@@ -171,11 +214,19 @@ namespace Yamamoto.Player
         private bool Launch(bool rosary, Vector2 origin, Vector2 direction)
         {
             var shot = Prepare(rosary);
-            if (shot == null || !shot.Launch(_souls, rosary ? _rosary.cost : _boots.cost, origin, direction,
+            int cost = rosary ? _rosary.cost : NextBootsCost;
+            var profile = _profile;
+            if (shot == null || !shot.Launch(_souls, cost, origin, direction,
                 rosary ? _rosary.speed : _boots.speed, rosary ? _rosary.lifetime : _boots.lifetime,
-                rosary ? _rosary.power : _boots.power, _diameter, rosary ? _rosary.scale : 1f))
+                rosary ? _rosary.power : _boots.power, _diameter, rosary ? _rosary.scale : 1f,
+                !rosary && profile != null && cost == 0))
                 return false;
 
+            // 初弾の支払い成功後だけ残りの発射権を付与する。無料設定では権利を作らない。
+            if (!rosary && profile != null && profile == _profile && profile.bootsCost > 0)
+                _credit = cost > 0 ? profile.shotsPerPayment - 1 : _credit - 1;
+            LastPayment = cost;
+            Tint(shot);
             _active.Add(shot);
             bool recoil = !rosary && _movement.ApplyRecoil(_gravity.UpDirection,
                 _feet.Repeating ? _boots.repeatImpulse : _boots.firstImpulse, _boots.minimumUp, _boots.maximumUp);
@@ -214,6 +265,7 @@ namespace Yamamoto.Player
         public void ResetShooting()
         {
             CancelCharge();
+            _credit = LastPayment = 0;
             _focus.Cancel(true);
             _feet.Reset();
             foreach (var shot in _active) shot.Stop();
@@ -232,6 +284,7 @@ namespace Yamamoto.Player
 
         private void OnDisable()
         {
+            _credit = 0;
             if (_effects == null) return;
             CancelCharge();
             foreach (var shot in _active) shot.Stop();
