@@ -1,133 +1,150 @@
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-
+using UnityEngine.InputSystem;
 
 public class SoulManager : MonoBehaviour
 {
+    private bool canTestAddSoul = false;
+
     public static SoulManager Instance;
-    /// <summary>
-    /// 現在スコア（残弾数）
-    /// </summary>
-   [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
+
+    [SerializeField, Header("現在魂（残弾数）")]
+    private int _currentSoul;
+
     public int CurrentSoul => _currentSoul;
-    /// <summary>
-    /// スコア超過時の割引き倍率
-    /// </summary>
-    [SerializeField,Header("スコア割引倍率")]float _scoreMultiPiler;
-    /// <summary>
-    /// 契約に必要なコストを取得または設定します。
-    /// </summary>
-    [SerializeField,Header("契約必要コスト ")]int _cost;
+
+    [SerializeField, Header("スコア割引倍率")]
+    private float _scoreMultiPiler;
+
+    [SerializeField, Header("契約必要コスト")]
+    private int _cost;
+
     public int Cost => _cost;
-    /// <summary>
-    /// 獲得魂量通知
-    /// </summary>
+
+    // 魂獲得通知
     public event System.Action<int> OnSoulAcquired;
-    /// <summary>
-    /// 契約更新時通知
-    /// </summary>
+
+    // 魂変更通知
     public event System.Action<int> OnSoulChanged;
 
-    //↓ゲーム開始管理側から呼び出す
+    // ゲーム開始時の初期化
     public void GameStart()
     {
         Instance = this;
         Initialize();
     }
+
     private void Awake()
     {
         GameStart();
     }
 
-    /// <summary>
-    /// 魂を加算、減算する際に呼び出すメソッド
-    /// </summary>
-    /// <param name="amount">獲得魂量</param>
+    // 魂の加算・減算
     public void AddSoul(int amount)
     {
         _currentSoul = Mathf.Clamp(_currentSoul + amount, 0, 9999);
+
         if (amount >= 1)
         {
-            //獲得時
             OnSoulAcquired?.Invoke(amount);
             OnSoulChanged?.Invoke(_currentSoul);
-            Debug.Log("現在魂" + CurrentSoul);
-        }
-        else
-        {
-            //消費時
+
+            Debug.Log("現在魂：" + CurrentSoul);
         }
     }
-    /// <summary>
-    /// 契約にかかるコストを変更するためのメソッド
-    /// </summary>
-    /// <param name="amount">獲得魂量</param>
+
+    // 契約コスト変更
     public void ChangeCost(int amount)
     {
         _cost = amount;
     }
-    /// <summary>
-    /// 契約時の残存倍率計算
-    /// </summary>
-    /// <param name="multiPiler">残存倍率</param>
+
+    // 契約後の残存魂倍率計算
     public void MultiPilerSoul(float multiPiler)
     {
-        _currentSoul = Mathf.Clamp(Mathf.FloorToInt(((float)_currentSoul * multiPiler)), 0, 9999);
+        _currentSoul = Mathf.Clamp(
+            Mathf.FloorToInt(_currentSoul * multiPiler),
+            0,
+            9999
+        );
     }
-    /// <summary>
-    ///指定の値魂を渡せればtrue、渡せなければfalse
-    /// </summary>
-    /// <param name="cost">消費にかかるコスト</param>
-    /// <returns></returns>
+
+    // 魂を消費できるか判定
     public bool TryConsumeSoul(int cost)
     {
-        if(_currentSoul - cost >= 0)
+        if (_currentSoul - cost >= 0)
         {
             AddSoul(-cost);
-
             OnSoulChanged?.Invoke(_currentSoul);
+
             Debug.Log(CurrentSoul);
             return true;
         }
-        else
-            return false;
+
+        return false;
     }
-    /// <summary>
-    /// 契約を支払うかどうかを判定し、支払える場合は必要量の消費と残存倍率の適用をまとめて行う
-    /// </summary>
-    /// <param name="cost">契約にかかるコスト</param>
-    /// <param name="remainingSoulRate">残存倍率</param>
-    /// <returns></returns>
+
+    // 契約の支払い
     public bool TryPayContract(int cost, float remainingSoulRate)
     {
         if (_currentSoul - cost >= 0)
         {
             AddSoul(-cost);
             MultiPilerSoul(remainingSoulRate);
+
             OnSoulChanged?.Invoke(_currentSoul);
+
             Debug.Log(CurrentSoul);
             return true;
         }
-        else
-            return false;
+
+        return false;
     }
-    /// <summary>
-    /// 保持量初期化
-    /// </summary>
-    /// <param name="initialSoulAmount">保持魂初期値</param>
+
+    // 魂の初期化
     public void Initialize(int initialSoulAmount = 100)
     {
         _currentSoul = initialSoulAmount;
     }
-    //テスト用
+    // 魂を0にリセット
+    public void ResetSoul()
+    {
+        _currentSoul = 0;
+        OnSoulChanged?.Invoke(_currentSoul);
+
+        Debug.Log("契約更新完了！魂を0にリセット");
+    }
+    // テスト用：魂消費
     public void TestTryConsumeSoul()
     {
         TryConsumeSoul(_cost);
     }
+
+    // テスト用：契約支払い
     public void TestTryPayContract()
     {
         TryPayContract(_cost, 0.8f);
     }
 
+    // カウントダウン終了後に呼び出す
+    public void EnableSoulTest()
+    {
+        canTestAddSoul = true;
+        Debug.Log("魂獲得テストが有効になりました");
+    }
+
+    // Uキーで魂+100
+    private void Update()
+    {
+        if (!canTestAddSoul) return;
+        if (Keyboard.current == null) return;
+
+        if (Keyboard.current.uKey.wasPressedThisFrame)
+        {
+            AddSoul(100);
+            Debug.Log("魂獲得テスト：+100");
+        }
+    }
 }
