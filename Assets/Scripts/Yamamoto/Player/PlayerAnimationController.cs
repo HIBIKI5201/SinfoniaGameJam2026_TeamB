@@ -28,6 +28,7 @@ namespace Yamamoto.Player
         private static readonly int WalkRateId = Animator.StringToHash("WalkRate");
         private Animator _animator;
         private PlayerMovement _movement;
+        private DivineEyeController _eye;
         private Rigidbody2D _body;
         private float _spawnIdleUntil;
 
@@ -35,6 +36,7 @@ namespace Yamamoto.Player
         {
             _animator = GetComponent<Animator>();
             _movement = GetComponentInParent<PlayerMovement>();
+            _eye = GetComponentInParent<DivineEyeController>();
             _body = _movement.GetComponent<Rigidbody2D>();
         }
 
@@ -61,7 +63,11 @@ namespace Yamamoto.Player
             Motion current = (Motion)_animator.GetInteger(MotionId);
             Motion next;
             if (speed >= _walkStartSpeed || upward > 0.1f) _spawnIdleUntil = 0f;
-            if (Time.time < _spawnIdleUntil)
+            if (_eye != null && _eye.IsDivineEyeActive)
+            {
+                next = grounded ? Motion.Idle : upward > 0.1f ? Motion.Jump : Motion.Fall;
+            }
+            else if (Time.time < _spawnIdleUntil)
             {
                 next = Motion.Idle;
             }

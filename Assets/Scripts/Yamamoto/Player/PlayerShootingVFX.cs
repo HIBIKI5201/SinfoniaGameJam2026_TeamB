@@ -112,13 +112,18 @@ namespace Yamamoto.Player
                 Emit(_impacts, position, Random.insideUnitCircle * 2.8f, 0.2f, 0.035f, Ice);
         }
 
-        public void Clear()
+        public void StopCasting()
         {
             _clock = _particles = Opacity = _burst = 0f;
             Frame = 0;
             if (_ring != null) _ring.enabled = false;
             if (_glow != null) _glow.Clear(false);
             if (_flash != null) _flash.Clear(false);
+        }
+
+        public void Clear()
+        {
+            StopCasting();
             if (_impacts != null) _impacts.Clear(false);
         }
     }

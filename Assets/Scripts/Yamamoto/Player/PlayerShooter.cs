@@ -41,9 +41,9 @@ namespace Yamamoto.Player
         private readonly List<SoulShot> _active = new List<SoulShot>(16);
         private PlayerMovement _movement;
         private GravityController _gravity;
-        private CameraController _follow;
-        private CanteraController _lamp;
+        private DivineEyeController _eye;
         private Camera _camera;
+        private CameraController _follow;
         private SoulManager _souls;
         private RosaryCrosshair _reticle;
         private PlayerShootingVFX _effects;
@@ -58,6 +58,8 @@ namespace Yamamoto.Player
             _movement = GetComponent<PlayerMovement>();
             _gravity = GetComponent<GravityController>();
             _effects = GetComponent<PlayerShootingVFX>();
+            _eye = GetComponent<DivineEyeController>();
+            if (_eye != null) _eye.OnDivineEyeStateChanged += OnEyeChanged;
             _chestX = _chest.parent.localPosition.x;
             // Inspector資産は読み取り専用。試遊中の調整は各プレイヤー専用の複製へ。
             _rosary = Instantiate(_rosary);
@@ -74,8 +76,8 @@ namespace Yamamoto.Player
         {
             _souls = souls;
             _camera = camera;
-            _lamp = lamp;
             _follow = camera != null ? camera.GetComponent<CameraController>() : null;
+            if (_eye != null) _eye.Bind(lamp, _follow);
             if (_reticle == null && _cursor != null) _reticle = Instantiate(_cursor);
             if (_pool.Count == 0)
                 for (int i = 0; i < 16; i++) CreateShot(i % 2 == 0);
@@ -101,30 +103,16 @@ namespace Yamamoto.Player
         internal void Submit(PlayerCommands input, bool grounded, bool jumped)
         {
             if (_souls == null || Ended) return;
-            if (input.ToggleEye)
-            {
-                SetEye(!_gravity.IsDivineEyeActive);
-                return;
-            }
-            if (_gravity.IsDivineEyeActive)
-            {
-                if (input.ScreenDirection != Vector2.zero && _lamp != null &&
-                    _lamp.TrySetScreenDirection(input.ScreenDirection, _follow != null ? _follow.ScreenAxes : _gravity.Axes))
-                    SetEye(false);
-                return;
-            }
             _input = input;
             _jumped = jumped;
             _grounded = grounded;
             _commandFrame = Time.frameCount;
         }
 
-        private void SetEye(bool active)
+        private void OnEyeChanged(bool active)
         {
-            if (!_gravity.TrySetDivineEyeActive(active)) return;
-            if (_follow != null) _follow.SetDivineEyeZoom(active);
-            GetComponent<PlayerInputHandler>().RequireRelease();
             CancelCharge();
+            if (active) _effects.StopCasting();
         }
 
         private void LateUpdate()
@@ -150,7 +138,8 @@ namespace Yamamoto.Player
             _chest.parent.localPosition = offset;
             var axes = _gravity.Axes;
             double now = Time.timeAsDouble;
-            Vector2 aim = _focus.Aim(_camera, _input.Pointer, Chest,
+            Vector2 pointer = _follow != null ? _follow.ClampAim(_input.Pointer) : _input.Pointer;
+            Vector2 aim = _focus.Aim(_camera, pointer, Chest,
                 _visual.flipX ? -axes.RightDirection : axes.RightDirection);
 
             if (_feet.Ready(_input, _grounded, _jumped, now, _boots)) FireBoots(now, axes);
@@ -164,7 +153,7 @@ namespace Yamamoto.Player
             }
             _effects.Tick(Charge, _feet.Repeating && _input.BootsHeld && !_grounded, _boots.circleWidth);
             if (_reticle != null)
-                _reticle.Show(_input.Pointer, _rosary.cursorPixels, Charge, _souls.CurrentSoul < _rosary.cost);
+                _reticle.Show(pointer, _rosary.cursorPixels, Charge, _souls.CurrentSoul < _rosary.cost);
         }
 
         private void FireBoots(double now, PlayerAxes axes)
@@ -238,7 +227,7 @@ namespace Yamamoto.Player
             ResetShooting();
             Ended = true;
             if (_souls != null) _souls.EndPlay();
-            if (_gravity.IsDivineEyeActive) SetEye(false);
+            if (_eye != null) _eye.ResetState(true);
         }
 
         private void OnDisable()
@@ -252,6 +241,7 @@ namespace Yamamoto.Player
 
         private void OnDestroy()
         {
+            if (_eye != null) _eye.OnDivineEyeStateChanged -= OnEyeChanged;
             foreach (var shot in _pool) shot.Dispose();
             if (_reticle != null) Destroy(_reticle.gameObject);
             Destroy(_rosary);

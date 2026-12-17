@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 5547156874532826202}
   - component: {fileID: 6582197278526517356}
   - component: {fileID: 1432100817841336774}
+  - component: {fileID: 4972153972140272444}
+  - component: {fileID: 6752692358197519288}
   m_Layer: 0
   m_Name: CanteraCamera
   m_TagString: MainCamera
@@ -100,7 +102,6 @@ MonoBehaviour:
   _cantera: {fileID: 0}
   _gravity: {fileID: 0}
   _normalSize: 4
-  _zoomFactor: 1.5
 --- !u!114 &1432100817841336774
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -113,3 +114,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81c4ded0c5e87d342a00fd381dc32ada, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.SafeAreaProvider
+--- !u!114 &4972153972140272444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6176350500302463365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e34ebe13a2d6b64182edbf4676448f0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.MiasmaDetector
+  _settings: {fileID: 11400000, guid: 81273b28d53617b4ea958728e5807831, type: 2}
+--- !u!114 &6752692358197519288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6176350500302463365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88f08df7f30793f479d8f4d9ad1cce47, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.MiasmaRenderer
+  _shader: {fileID: 4800000, guid: 730989e11d8f0324cad3b371091e2ab2, type: 3}
+  _mist: {fileID: 11400000, guid: bf7b82d210bb5f444aa623afc5fa0560, type: 2}
+  _indicator: {fileID: 11400000, guid: ab5928de8455a874590978c7b07508ba, type: 2}

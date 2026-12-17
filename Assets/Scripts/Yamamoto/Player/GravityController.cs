@@ -29,7 +29,8 @@ namespace Yamamoto.Player
         /// <summary>現在または直前の回転の補正距離合計（ユニット）。</summary>
         public float CorrectionDistance { get; private set; }
         /// <summary>神の目側から設定した操作制限。</summary>
-        public bool IsDivineEyeActive { get; private set; }
+        public bool IsDivineEyeActive => _eye != null && _eye.IsDivineEyeActive;
+        private DivineEyeController _eye;
 
         /// <summary>途中角も含め、方向が変化したときに新しい重力の単位ベクトルを通知。</summary>
         public event Action<Vector2> OnGravityDirectionChanged;
@@ -65,9 +66,7 @@ namespace Yamamoto.Player
         /// <returns>状態を受け付けたときtrue。</returns>
         public bool TrySetDivineEyeActive(bool active)
         {
-            if (active && IsRotating) return false;
-            IsDivineEyeActive = active;
-            return true;
+            return _eye != null && _eye.TrySet(active);
         }
 
         /// <summary>初期配置専用。安全な開始地点へ配置した後、下向き重力に戻す。速度は変えない。</summary>
@@ -76,7 +75,7 @@ namespace Yamamoto.Player
             _quarter = 0;
             IsRotating = false;
             _returning = false;
-            IsDivineEyeActive = false;
+            if (_eye != null) _eye.ResetState();
             Progress = 0f;
             CorrectionDistance = 0f;
             LastResult = TurnResult.Ready;
@@ -94,6 +93,8 @@ namespace Yamamoto.Player
         private RotationClearance _clearance;
         private int _quarter;
         private int _step;
+        public float StartAngle => _from;
+        public float TargetAngle => _returning ? _from : _to;
         private float _from;
         private float _to;
         private float _elapsed;
@@ -102,6 +103,7 @@ namespace Yamamoto.Player
 
         private void Awake()
         {
+            _eye = GetComponent<DivineEyeController>();
             _body = GetComponent<Rigidbody2D>();
             _clearance = new RotationClearance(GetComponent<BoxCollider2D>());
             _quarter = (Mathf.RoundToInt(_body.rotation / 90f) % 4 + 4) % 4;

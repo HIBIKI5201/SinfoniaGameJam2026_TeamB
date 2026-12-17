@@ -98,8 +98,37 @@ namespace Yamamoto.Player
         private BoxCollider2D _collider;
         private bool _jumpStarted;
 
+        // 物理衝突で止められた速度を、次の発動で復活させない。
+        private Vector2 _knockback;
+        private DivineEyeController _eye;
+        public Vector2 KnockbackVelocity => _knockback;
+        internal float EyeGravityMultiplier { get; set; } = 1f;
+
+        public void ApplyKnockback(Vector2 worldVelocity)
+        {
+            _knockback += worldVelocity;
+            _body.linearVelocity += worldVelocity;
+        }
+
+        internal void ResetKnockback() => _knockback = Vector2.zero;
+
+        private void LimitKnockback()
+        {
+            Vector2 actual = _body.linearVelocity;
+            _knockback.x = Mathf.Clamp(_knockback.x, Mathf.Min(actual.x, 0f), Mathf.Max(actual.x, 0f));
+            _knockback.y = Mathf.Clamp(_knockback.y, Mathf.Min(actual.y, 0f), Mathf.Max(actual.y, 0f));
+        }
+
+        internal void BeginEye()
+        {
+            HorizontalInput = 0f;
+            LimitKnockback();
+            _body.linearVelocity = _knockback;
+        }
+
         private void Awake()
         {
+            _eye = GetComponent<DivineEyeController>();
             _gravity = GetComponent<GravityController>();
             _body = GetComponent<Rigidbody2D>();
             _body.gravityScale = 0f;
@@ -130,7 +159,13 @@ namespace Yamamoto.Player
             // 速度全体を作り直さず、重力に直交する成分の差だけを適用する。
             if (next != current) _body.linearVelocity = velocity + right * (next - current);
 
-            _body.AddForce(Axes.GravityDirection * (_gravityAcceleration * _body.mass));
+            if (_knockback != Vector2.zero)
+            {
+                // 横減速は上で適用済み。外力の記録だけを二重に減速させない。
+                LimitKnockback();
+            }
+            float multiplier = _eye != null && _eye.IsDivineEyeActive ? EyeGravityMultiplier : 1f;
+            _body.AddForce(Axes.GravityDirection * (_gravityAcceleration * _body.mass * multiplier));
             if (HorizontalInput != 0f) _visual.flipX = HorizontalInput < 0f;
         }
 

@@ -1,0 +1,233 @@
+using UnityEngine;
+
+namespace Yamamoto.Player
+{
+    /// <summary>判定後にカメラ前の透明な板へ境界と進路を描く。共有Rendererの設定は不要。</summary>
+    [DefaultExecutionOrder(220)]
+    [RequireComponent(typeof(MiasmaDetector))]
+    [DisallowMultipleComponent]
+    public sealed class MiasmaRenderer : MonoBehaviour
+    {
+        [SerializeField] private Shader _shader;
+        [SerializeField] private MiasmaSettings _mist;
+        [SerializeField] private CanteraIndicatorSettings _indicator;
+        public MiasmaSettings Mist => _mist;
+        public CanteraIndicatorSettings Indicator => _indicator;
+        public Vector4 Warning { get; private set; }
+        internal Vector3 DebugLines { get; set; }
+
+        private CameraController _view;
+        private DivineEyeController _eye;
+        private MiasmaDetector _detector;
+        private CanteraController _lamp;
+        private MeshRenderer _panel;
+        private Mesh _mesh;
+        private Material _material;
+        private ParticleSystem _lights;
+        private CanteraAura _aura;
+        private float _confirmed, _blink, _flow, _emission;
+        private uint _sequence;
+
+        private void Awake()
+        {
+            _view = GetComponent<CameraController>();
+            _detector = GetComponent<MiasmaDetector>();
+            _mist = Instantiate(_mist);
+            _indicator = Instantiate(_indicator);
+            _aura = new CanteraAura(transform, _indicator);
+            _material = new Material(_shader);
+            _mesh = new Mesh
+            {
+                name = "Activity area",
+                vertices = new[] { new Vector3(-1,-1), new Vector3(1,-1), new Vector3(1,1), new Vector3(-1,1) },
+                uv = new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up },
+                triangles = new[] { 0,2,1, 0,3,2 }
+            };
+            var quad = new GameObject("Activity area", typeof(MeshFilter), typeof(MeshRenderer));
+            quad.transform.SetParent(transform, false);
+            quad.transform.localPosition = Vector3.forward;
+            quad.GetComponent<MeshFilter>().sharedMesh = _mesh;
+            _panel = quad.GetComponent<MeshRenderer>();
+            _panel.sharedMaterial = _material;
+            _panel.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _panel.receiveShadows = false;
+            _panel.sortingOrder = 20;
+            _panel.enabled = false;
+
+            _lights = new GameObject("Divine motes").AddComponent<ParticleSystem>();
+            _lights.transform.SetParent(transform, false);
+            _lights.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _lights.main;
+            main.playOnAwake = false;
+            main.maxParticles = 256;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var emission = _lights.emission;
+            emission.enabled = false;
+            var shape = _lights.shape;
+            shape.enabled = false;
+            var fade = _lights.sizeOverLifetime;
+            fade.enabled = true;
+            fade.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+            _lights.GetComponent<ParticleSystemRenderer>().sortingOrder = 12;
+        }
+
+        internal void Bind(DivineEyeController eye, CanteraController lamp)
+        {
+            Detach();
+            _eye = eye;
+            _lamp = lamp;
+            if (_eye == null) return;
+            _eye.OnDivineEyeStateChanged += Blink;
+            _eye.DirectionConfirmed += Confirm;
+            var shared = _eye.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
+            _lights.GetComponent<ParticleSystemRenderer>().sharedMaterial = shared;
+            _aura.Bind(shared);
+        }
+
+        private void Detach()
+        {
+            if (_eye == null) return;
+            _eye.OnDivineEyeStateChanged -= Blink;
+            _eye.DirectionConfirmed -= Confirm;
+        }
+
+        private void Blink(bool active)
+        {
+            _blink = _indicator.lampSeconds;
+            if (!active) ClearLights();
+            else _emission = 1;
+        }
+
+        private void Confirm(Vector2 direction) => _confirmed = _indicator.flashSeconds;
+
+        private void ClearLights()
+        {
+            if (_lights != null) _lights.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _emission = 0;
+        }
+
+        internal void ClearEffects()
+        {
+            if (_panel != null) _panel.enabled = false;
+            ClearLights();
+            _blink = _confirmed = _flow = 0;
+            _sequence = 0;
+            _aura?.Clear();
+            Warning = Vector4.zero;
+        }
+
+        private void Emit(float dt)
+        {
+            if (!_lights.isPlaying) _lights.Play();
+            _emission += dt * _indicator.particlesPerSecond;
+            while (_emission >= 1f)
+            {
+                _emission--;
+                // 黄金角で散らし、射撃や敵の乱数列を変えない。
+                float angle = ++_sequence * 2.399963f;
+                Vector2 at = _detector.PlayerCenter + _view.ScreenAxes.ScreenToWorld(
+                    new Vector2(Mathf.Cos(angle), Mathf.Sin(3 * angle)) * _indicator.spread);
+                _lights.Emit(new ParticleSystem.EmitParams
+                {
+                    startColor = (_sequence & 1) == 0 ? _indicator.first : _indicator.second,
+                    position = at,
+                    velocity = _view.ScreenAxes.UpDirection * _indicator.rise,
+                    startSize = _indicator.particleSize,
+                    startLifetime = _indicator.lifetime
+                }, 1);
+            }
+        }
+
+        private static Vector2 Axis(float angle)
+        {
+            float rad = angle * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+        }
+
+        private Vector4 Strength(ActivityFrame frame)
+        {
+            var area = frame.Current;
+            float x = area.Width * _mist.warningFraction, y = area.Height * _mist.warningFraction;
+            Vector4 d = _detector.Distances;
+            var result = new Vector4(Mathf.Clamp01(1-d.x/x), Mathf.Clamp01(1-d.y/x),
+                Mathf.Clamp01(1-d.z/y), Mathf.Clamp01(1-d.w/y));
+            if (!_detector.DangerAfterTurn) return result;
+
+            // 完了時に越える辺の外向き法線を現在の画面へ投影。斜めなら両辺に予告。
+            Vector4 future = frame.Target.Margins(_detector.PlayerCenter);
+            Vector2 side = Axis(frame.Target.RotationAngle - area.RotationAngle);
+            for (int i = 0; i < 4; i++)
+            {
+                if (future[i] >= 0) continue;
+                Vector2 normal = i < 2 ? side : new Vector2(-side.y, side.x);
+                if ((i & 1) == 0) normal = -normal;
+                if (Mathf.Abs(normal.x) > 0.38f) result[normal.x > 0 ? 1 : 0] = 1;
+                if (Mathf.Abs(normal.y) > 0.38f) result[normal.y > 0 ? 3 : 2] = 1;
+            }
+            return result;
+        }
+
+        private void SetTint(string property, Color color, float amount)
+        {
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear) color = color.linear;
+            _material.SetVector(property, new Vector4(color.r, color.g, color.b, amount));
+        }
+
+        private void LateUpdate()
+        {
+            if (!_detector.Running || _eye == null || _lamp == null || !_lamp.IsInitialized)
+            {
+                if (_panel.enabled) ClearEffects();
+                return;
+            }
+            if (_panel.enabled && Time.timeScale <= 0f) return;
+            var frame = _detector.Frame;
+            if (frame.Current.Height <= 0) return;
+            _panel.enabled = true;
+            bool active = _eye.IsDivineEyeActive;
+            float dt = Time.deltaTime;
+            if (active && dt > 0) Emit(dt);
+            _flow += dt * _mist.flow;
+            float size = _view.CurrentOrthographicSize;
+            _panel.transform.localScale = new Vector3(size * CameraController.GameAspect, size, 1);
+            _aura.Tick(_lamp.transform.position, size / 540f, _eye.DirectionReady, dt);
+            _material.SetVector("_Options", new Vector4(_indicator.optionSize,
+                _indicator.optionOpacity * _aura.OptionVisibility, _indicator.auraRadius, _indicator.auraWidth));
+            SetTint("_Halo", _indicator.auraColor, _aura.RingOpacity);
+            _material.SetFloat("_Recovery", _aura.Pulse);
+            float scale = 270f / size;
+            var area = frame.Current;
+            Vector2 previous = Axis(area.RotationAngle - frame.Previous.RotationAngle);
+            Vector2 target = Axis(area.RotationAngle - frame.Target.RotationAngle);
+            Warning = Strength(frame);
+            var axes = _view.ScreenAxes;
+            var dir = _lamp.MoveDirection;
+            _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 ? 1 : 0, _flow));
+            _material.SetVector("_Angles", new Vector4(previous.x, previous.y, target.x, target.y));
+            _material.SetVector("_Warning", Warning);
+            _material.SetVector("_Arrow", new Vector4(Vector2.Dot(dir, axes.RightDirection),
+                Vector2.Dot(dir, axes.UpDirection), _indicator.offset, active ? _indicator.enlargedSize : _indicator.size));
+            _material.SetVector("_Pulse", new Vector4(_confirmed / Mathf.Max(0.001f, _indicator.flashSeconds),
+                _blink / Mathf.Max(0.001f, _indicator.lampSeconds), _mist.warningOpacity, _mist.glow));
+            _material.SetVector("_DebugLines", DebugLines);
+            SetTint("_Mist", _mist.mist, _mist.darkness);
+            SetTint("_Border", _mist.edge, _mist.thickness);
+            SetTint("_Red", _mist.warning, 2 * _mist.warningFraction);
+            SetTint("_Gold", _indicator.gold, active ? _indicator.enlargedOpacity : _indicator.opacity);
+            _confirmed = Mathf.Max(0, _confirmed - dt);
+            _blink = Mathf.Max(0, _blink - dt);
+        }
+
+        private void OnDisable() => ClearEffects();
+
+        private void OnDestroy()
+        {
+            Detach();
+            Destroy(_material);
+            Destroy(_mesh);
+            Destroy(_mist);
+            Destroy(_indicator);
+        }
+    }
+}

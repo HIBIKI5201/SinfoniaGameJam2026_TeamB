@@ -13,10 +13,12 @@ namespace Yamamoto.Player
         private GravityController _gravity;
 
         private PlayerShooter _shooter;
+        private DivineEyeController _eye;
 
         private void Awake()
         {
             _shooter = GetComponent<PlayerShooter>();
+            _eye = GetComponent<DivineEyeController>();
             _observer = GetComponent<InputObserver>();
             _input = GetComponent<PlayerInputHandler>();
             _movement = GetComponent<PlayerMovement>();
@@ -39,7 +41,16 @@ namespace Yamamoto.Player
             }
 
             bool grounded = _movement.IsGrounded;
-            PlayerCommands commands = _input.Read(grounded, _gravity.IsDivineEyeActive, _gravity.IsRotating);
+            bool active = _gravity.IsDivineEyeActive;
+            var commands = _input.Read(grounded, active, _gravity.IsRotating, _eye != null && _eye.CanActivate);
+            if (active || commands.ToggleEye)
+            {
+                _movement.SetHorizontalInput(0f);
+                if (commands.ToggleEye) _eye.TryToggleDivineEye();
+                if (_eye.IsDivineEyeActive && commands.ScreenDirection != Vector2.zero)
+                    _eye.TrySelectMoveDirection(commands.ScreenDirection);
+                return;
+            }
             _movement.SetHorizontalInput(commands.Horizontal);
             bool jumped = commands.Jump && _movement.TryJump();
             if (commands.QuarterTurns != 0 && !_movement.IsMovementLocked)
