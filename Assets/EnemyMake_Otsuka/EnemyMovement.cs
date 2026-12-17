@@ -1,8 +1,6 @@
 using System.Collections.Generic;
-using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
-using UnityEngine.Android;
 using UnityEngine.Tilemaps;
 
 public class EnemyMovement : MonoBehaviour
