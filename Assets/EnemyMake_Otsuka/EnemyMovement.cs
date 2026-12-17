@@ -49,6 +49,7 @@ public class EnemyMovement : MonoBehaviour
 
     public Vector2 UpDirection => -GravityDirection; //(0, 1)
     public Vector2 GravityCurrent => _gravityCurrent;
+    public GravityDirectionName GravityDirectionNameProp => _gravityDirectionName;
     
 
     public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
