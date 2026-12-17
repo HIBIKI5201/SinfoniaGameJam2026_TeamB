@@ -7,14 +7,14 @@ public class EnemyMovement : MonoBehaviour
 {
     public enum GravityDirectionName
     {
-        [InspectorName("下")]
-        Down,
         [InspectorName("上")]
         Up,
-        [InspectorName("左")]
-        Left,
         [InspectorName("右")]
-        Right
+        Right,
+        [InspectorName("下")]
+        Down,
+        [InspectorName("左")]
+        Left
     }
     /// <summary>EnemyStateがPlayerChaseのときに追跡する位置 </summary>
     [SerializeField, Header("追跡位置")]
