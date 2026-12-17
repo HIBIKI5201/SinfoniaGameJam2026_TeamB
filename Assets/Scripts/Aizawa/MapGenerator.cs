@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -50,6 +49,8 @@ public class MapGenerator : MonoBehaviour
         BreakWall(ref grid, centor + Vector2.right);
         BreakWall(ref grid, centor - Vector2.down);
         BreakWall(ref grid, centor + Vector2.left);
+
+        MapPiece startPiece = null;
 
         //x,yを網羅
         for(int y = _halfSize; y >= -_halfSize; y--)
@@ -101,8 +102,18 @@ public class MapGenerator : MonoBehaviour
                     newPiece.RotTo(shapeDir);
                     newPiece.Initialize(gridPos == centor);
                     mapGrid[(int)pos.x, (int)pos.y] = newPiece;
+
+                    if(gridPos == centor)
+                    {
+                        startPiece = newPiece;
+                    }
                 }
             }
+        }
+
+        if (startPiece)
+        {
+            startPiece.SpawnPlayer();
         }
     }
 
