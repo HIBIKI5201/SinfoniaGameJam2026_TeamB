@@ -524,6 +524,7 @@ GameObject:
   - component: {fileID: 1806883202534376650}
   - component: {fileID: 5715143753416224515}
   - component: {fileID: 1218154225567300884}
+  - component: {fileID: 8492530671772596858}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -878,6 +879,19 @@ MonoBehaviour:
   _sole: {fileID: 3526045697448502772}
   _visual: {fileID: 8667047119411198882}
   _diameter: 0.18
+--- !u!114 &8492530671772596858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 560f3878f739d1545a82f1ba4c81c5bd, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.DivineEyeController
+  _settings: {fileID: 11400000, guid: 246c122e63301484bbe1e8b016d4d1be, type: 2}
 --- !u!1 &7684141412442835385
 GameObject:
   m_ObjectHideFlags: 0

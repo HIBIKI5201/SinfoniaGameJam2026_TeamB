@@ -62,7 +62,9 @@ namespace Yamamoto.Player
         /// <param name="eyeActive">神の目を使用中か。方向の受付に成功したら呼び出し側で即解除する。</param>
         /// <param name="rotating">重力を回転中か。</param>
         /// <returns>当フレームの要求。無効、二重読み取りの場合は要求なし。</returns>
-        public PlayerCommands Read(bool grounded, bool eyeActive, bool rotating)
+        public PlayerCommands Read(bool grounded, bool eyeActive, bool rotating) => Read(grounded, eyeActive, rotating, true);
+
+        internal PlayerCommands Read(bool grounded, bool eyeActive, bool rotating, bool canStart)
         {
             if (!isActiveAndEnabled || _readFrame == Time.frameCount)
                 return default;
@@ -74,37 +76,28 @@ namespace Yamamoto.Player
             bool clicking = mouse != null && mouse.leftButton.isPressed;
             bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
             if (!clicking && !clicked) _blockMouse = false;
-            if (clicked && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-                _blockMouse = true;
-            if (keyboard == null)
+            bool rightClick = mouse != null && mouse.rightButton.wasPressedThisFrame;
+            if ((clicked || rightClick) && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
-                if (eyeActive) { BlockHeldKeys(null); return default; }
+                if (clicked) _blockMouse = true;
+                rightClick = false;
+            }
+            bool toggle = !rotating && (canStart || eyeActive) &&
+                (rightClick || (keyboard != null && keyboard.fKey.wasPressedThisFrame));
+            if (eyeActive || toggle)
+            {
+                BlockHeldKeys(keyboard);
+                if (eyeActive && toggle) return new PlayerCommands(toggleEye: true);
+                Vector2 selection = ReadDirection(keyboard, !eyeActive);
+                return new PlayerCommands(toggleEye: toggle, screenDirection: selection);
+            }
+            if (keyboard == null)
                 return new PlayerCommands(rosaryPressed: clicked && !_blockMouse,
                     rosaryHeld: clicking && !_blockMouse, pointer: pointer);
-            }
 
             var a = keyboard.aKey;
             var d = keyboard.dKey;
             var w = keyboard.wKey;
-            var s = keyboard.sKey;
-
-            // Fを優先する。切替と方向指定、通常操作を同じフレームに実行しない。
-            bool toggle = !rotating && keyboard.fKey.wasPressedThisFrame;
-            if (eyeActive || toggle)
-            {
-                BlockHeldKeys(keyboard);
-                if (toggle) return new PlayerCommands(toggleEye: true);
-
-                // 反対方向を含め、同時に2方向以上を新しく押したら再指定を待つ。
-                int count = 0;
-                Vector2 direction = Vector2.zero;
-                if (a.wasPressedThisFrame) { count++; direction = Vector2.left; }
-                if (d.wasPressedThisFrame) { count++; direction = Vector2.right; }
-                if (w.wasPressedThisFrame) { count++; direction = Vector2.up; }
-                if (s.wasPressedThisFrame) { count++; direction = Vector2.down; }
-                return count == 1 ? new PlayerCommands(screenDirection: direction) : default;
-            }
-
             if (!a.isPressed || a.wasReleasedThisFrame) _blockA = false;
             if (!d.isPressed || d.wasReleasedThisFrame) _blockD = false;
             var space = keyboard.spaceKey;
@@ -128,6 +121,37 @@ namespace Yamamoto.Player
                 quarterTurns: rotating ? 0 : Axis(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame));
         }
 
+        // 発動より前からの押下を除き、複数同時なら1方向まで減るのを待つ。
+        private DivineEyeController _eye;
+        private bool _ignoreLeft, _ignoreRight, _ignoreUp, _ignoreDown;
+        private static bool Eligible(UnityEngine.InputSystem.Controls.KeyControl key, ref bool ignore, bool entering)
+        {
+            if (entering) ignore = key.isPressed && !key.wasPressedThisFrame;
+            if (!key.isPressed || key.wasReleasedThisFrame) ignore = false;
+            return !ignore && (key.isPressed || key.wasPressedThisFrame);
+        }
+
+        private Vector2 ReadDirection(Keyboard keyboard, bool entering)
+        {
+            if (keyboard == null) return Vector2.zero;
+            // 受付前の長押しは複数方向でも全キーを解放待ちにする。
+            if (_eye != null && !_eye.DirectionReady)
+            {
+                _ignoreLeft = keyboard.aKey.isPressed;
+                _ignoreRight = keyboard.dKey.isPressed;
+                _ignoreUp = keyboard.wKey.isPressed;
+                _ignoreDown = keyboard.sKey.isPressed;
+                return Vector2.zero;
+            }
+            int count = 0;
+            Vector2 direction = Vector2.zero;
+            if (Eligible(keyboard.aKey, ref _ignoreLeft, entering)) { count++; direction = Vector2.left; }
+            if (Eligible(keyboard.dKey, ref _ignoreRight, entering)) { count++; direction = Vector2.right; }
+            if (Eligible(keyboard.wKey, ref _ignoreUp, entering)) { count++; direction = Vector2.up; }
+            if (Eligible(keyboard.sKey, ref _ignoreDown, entering)) { count++; direction = Vector2.down; }
+            return count == 1 ? direction : Vector2.zero;
+        }
+
         private int _readFrame = -1;
         private int _moveFrame = -1;
         private float _moveX;
@@ -146,6 +170,12 @@ namespace Yamamoto.Player
 
             var k = Keyboard.current;
             if (k == null) return;
+            _ignoreLeft = k.aKey.isPressed && (_ignoreLeft || k.aKey.wasPressedThisFrame);
+            _ignoreRight = k.dKey.isPressed && (_ignoreRight || k.dKey.wasPressedThisFrame);
+            _ignoreUp = k.wKey.isPressed && (_ignoreUp || k.wKey.wasPressedThisFrame);
+            _ignoreDown = k.sKey.isPressed && (_ignoreDown || k.sKey.wasPressedThisFrame);
+            if (k.aKey.wasPressedThisFrame) _blockA = true;
+            if (k.dKey.wasPressedThisFrame) _blockD = true;
             bool held = k.wKey.isPressed || k.spaceKey.isPressed;
             if (!held) _blockW = false;
             else if (!_wasDown) _blockW = true;
@@ -157,6 +187,7 @@ namespace Yamamoto.Player
         private void OnEnable()
         {
             // 同フレームでの再有効化でも、既に読んだ要求を再発行しない。
+            _eye = GetComponent<DivineEyeController>();
             _moveFrame = -1;
             BlockHeldKeys(Keyboard.current);
         }

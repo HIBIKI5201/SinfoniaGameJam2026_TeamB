@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94b9468d68e47f1428608a97aad89a76, type: 3}
+  m_Name: CanteraIndicatorSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.CanteraIndicatorSettings
+  gold: {r: 1, g: 0.79, b: 0.24, a: 1}
+  size: 24
+  enlargedSize: 48
+  offset: 79
+  opacity: 0.7
+  enlargedOpacity: 1
+  flashSeconds: 0.2
+  lampSeconds: 0.2
+  optionSize: 24
+  optionOpacity: 0.34
+  optionInSeconds: 0.12
+  optionOutSeconds: 0
+  auraRadius: 46
+  auraWidth: 1.6
+  auraColor: {r: 1, g: 0.84, b: 0.46, a: 1}
+  auraOpacity: 0.8
+  auraCount: 32
+  moteSize: 4.2
+  moteSpeed: 17
+  spinSpeed: 8
+  breatheSeconds: 2.8
+  breatheStrength: 0.18
+  appearSeconds: 0.18
+  vanishSeconds: 0
+  readyBoost: 0.8
+  readySeconds: 0.38
+  first: {r: 1, g: 1, b: 1, a: 1}
+  second: {r: 1, g: 0.91, b: 0.55, a: 1}
+  particlesPerSecond: 32
+  lifetime: 0.95
+  rise: 0.82
+  spread: 0.46
+  particleSize: 0.054
+  turn:
+    enabled: 1
+    seconds: 0.5
+    diameter: 2
+    degrees: 360
+    easing: 2
+    thickness: 0.13
+    head: 0.35
+    gap: 26
+    fadeIn: 0.05
+    fadeOut: 0.15
+    colors:
+      fill: {r: 0.65882355, g: 0.33333334, b: 0.96862745, a: 1}
+      outline: {r: 1, g: 1, b: 1, a: 1}
+      width: 2
+      glow: {r: 0.84705883, g: 0.7058824, b: 0.99607843, a: 1}
+      intensity: 0.65
+  route:
+    enabled: 1
+    seconds: 0.75
+    sizes: {x: 32, y: 48, z: 64}
+    gap: 12
+    stagger: 0.08
+    offset: 138
+    travel: 80
+    easing: 1.5
+    fadeOut: 0.2
+    colors:
+      fill: {r: 1, g: 0.58431375, b: 0, a: 1}
+      outline: {r: 1, g: 1, b: 1, a: 1}
+      width: 2
+      glow: {r: 1, g: 0.8352941, b: 0.30980393, a: 1}
+      intensity: 0.65

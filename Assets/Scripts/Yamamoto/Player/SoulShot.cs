@@ -188,8 +188,9 @@ namespace Yamamoto.Player
         internal void Stop()
         {
             Active = false;
-            _trail.Clear();
-            _view.SetActive(false);
+            // Play終了時はプレイヤーより先に弾の表示が破棄される場合がある。
+            if (_trail != null) _trail.Clear();
+            if (_view != null) _view.SetActive(false);
             _hit.Clear();
         }
 

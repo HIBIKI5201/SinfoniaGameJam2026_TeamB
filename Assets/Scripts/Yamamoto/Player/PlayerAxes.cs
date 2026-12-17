@@ -70,6 +70,16 @@ namespace Yamamoto.Player
                 Mathf.Abs(Vector2.Dot(offset, _axes.UpDirection)) <= Height * 0.5f + _roundingMargin;
         }
 
+        /// <summary>左・右・下・上への距離。負値はその辺を越えた長さの符号反転。</summary>
+        public Vector4 Margins(Vector2 worldPosition)
+        {
+            Vector2 delta = worldPosition - CenterPosition;
+            float x = Vector2.Dot(delta, _axes.RightDirection);
+            float y = Vector2.Dot(delta, _axes.UpDirection);
+            return new Vector4(Width * 0.5f + x, Width * 0.5f - x,
+                Height * 0.5f + y, Height * 0.5f - y);
+        }
+
         private readonly PlayerAxes _axes;
         private readonly float _roundingMargin;
     }

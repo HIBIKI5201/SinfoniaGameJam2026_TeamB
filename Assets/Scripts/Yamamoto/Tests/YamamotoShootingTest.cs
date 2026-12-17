@@ -240,7 +240,7 @@ namespace Yamamoto.Tests
             _unlock = Seconds + 0.5f;
             _move.SetMovementLocked(true);
             Vector2 away = (_body.position - hit.SourceWorldPosition).normalized;
-            _body.linearVelocity += away * hit.KnockbackPower;
+            _move.ApplyKnockback(away * hit.KnockbackPower);
         }
 
         public void Pause(bool pause)

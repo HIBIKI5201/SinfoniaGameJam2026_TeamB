@@ -29,10 +29,14 @@ namespace Yamamoto.Player
         /// <summary>現在または直前の回転の補正距離合計（ユニット）。</summary>
         public float CorrectionDistance { get; private set; }
         /// <summary>神の目側から設定した操作制限。</summary>
-        public bool IsDivineEyeActive { get; private set; }
+        public bool IsDivineEyeActive => _eye != null && _eye.IsDivineEyeActive;
+        private DivineEyeController _eye;
 
         /// <summary>途中角も含め、方向が変化したときに新しい重力の単位ベクトルを通知。</summary>
         public event Action<Vector2> OnGravityDirectionChanged;
+
+        // 事前検査を通った回転につき1回。途中で経路が塞がった場合は0で演出を止める。
+        internal event Action<int> TurnStarted;
 
         /// <summary>現在の中心で90度回転できるか事前検査し、成功時だけ開始する。</summary>
         /// <param name="quarterTurns">反時計回りは+1、時計回りは-1。</param>
@@ -57,6 +61,7 @@ namespace Yamamoto.Player
             _returning = false;
             IsRotating = true;
             LastResult = TurnResult.Turning;
+            TurnStarted?.Invoke(quarterTurns);
             return true;
         }
 
@@ -65,9 +70,7 @@ namespace Yamamoto.Player
         /// <returns>状態を受け付けたときtrue。</returns>
         public bool TrySetDivineEyeActive(bool active)
         {
-            if (active && IsRotating) return false;
-            IsDivineEyeActive = active;
-            return true;
+            return _eye != null && _eye.TrySet(active);
         }
 
         /// <summary>初期配置専用。安全な開始地点へ配置した後、下向き重力に戻す。速度は変えない。</summary>
@@ -76,7 +79,7 @@ namespace Yamamoto.Player
             _quarter = 0;
             IsRotating = false;
             _returning = false;
-            IsDivineEyeActive = false;
+            if (_eye != null) _eye.ResetState();
             Progress = 0f;
             CorrectionDistance = 0f;
             LastResult = TurnResult.Ready;
@@ -94,6 +97,8 @@ namespace Yamamoto.Player
         private RotationClearance _clearance;
         private int _quarter;
         private int _step;
+        public float StartAngle => _from;
+        public float TargetAngle => _returning ? _from : _to;
         private float _from;
         private float _to;
         private float _elapsed;
@@ -102,6 +107,7 @@ namespace Yamamoto.Player
 
         private void Awake()
         {
+            _eye = GetComponent<DivineEyeController>();
             _body = GetComponent<Rigidbody2D>();
             _clearance = new RotationClearance(GetComponent<BoxCollider2D>());
             _quarter = (Mathf.RoundToInt(_body.rotation / 90f) % 4 + 4) % 4;
@@ -142,6 +148,7 @@ namespace Yamamoto.Player
 
         private void CancelTurn(float current)
         {
+            if (!_returning) TurnStarted?.Invoke(0);
             // 往路の残量がなくても復帰できるよう、逆経路には独立した上限を設ける。
             // 動く障害物に挟まれている間も、姿勢と方向を揃えたまま毎回再検査する。
             if (!_clearance.TryPath(_body.position, current, _from, _maxCorrection, out Vector2 position, out float cost))
