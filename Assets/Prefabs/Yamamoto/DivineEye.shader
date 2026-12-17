@@ -26,6 +26,7 @@ Shader "Yamamoto/DivineEye"
             // 候補の寸法・不透明度、光輪の半径・線幅（1080p基準）
             float4 _Options, _Halo;
             float _Recovery;
+            float4 _Hero, _Damage, _HeroGold;
 
             float Arrow(float2 q, float size)
             {
@@ -121,6 +122,22 @@ Shader "Yamamoto/DivineEye"
                 float previous = Box(Turn(p, _Angles.xy), bounds);
                 float edge = min(previous, current);
                 half4 result = 0;
+                // 瘴気の境界・進路表示をこの上から描く。警告タイマーは共有しない。
+                if (_Hero.w > 0 || _Damage.y > 0 || _Damage.w > 0)
+                {
+                    float distancePx = length(p - _Hero.xy);
+                    float unit = distancePx / max(_Hero.z, 1);
+                    float halo = _Hero.w * exp2(-abs(unit - .46) * 7);
+                    float ring = abs(distancePx - (1 - _Damage.y * _Damage.y) * _Damage.z);
+                    float light = _Damage.y * (exp2(-ring * .16) + saturate(3 - ring));
+                    Over(result, _HeroGold.rgb, halo);
+                    Over(result, lerp(_HeroGold.rgb, 1, .62), saturate(light + _Damage.w * .4 * exp2(-unit)));
+                }
+                if (_Damage.x > 0)
+                {
+                    float rimDistance = min(960 - abs(p.x), 540 - abs(p.y));
+                    Over(result, float3(1,.012,.006), .77 * _Damage.x * exp2(-rimDistance * .014));
+                }
                 if (_Area.z > 0)
                 {
                     if (edge > 0)

@@ -525,6 +525,10 @@ GameObject:
   - component: {fileID: 5715143753416224515}
   - component: {fileID: 1218154225567300884}
   - component: {fileID: 8492530671772596858}
+  - component: {fileID: 5326901634328873501}
+  - component: {fileID: 603769645849902703}
+  - component: {fileID: 7885742107844159800}
+  - component: {fileID: 2931608208836088286}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -900,6 +904,119 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.DivineEyeController
   _settings: {fileID: 11400000, guid: 246c122e63301484bbe1e8b016d4d1be, type: 2}
+  _directionDelay: 5
+--- !u!114 &5326901634328873501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 907b635770cbd8c41b571fc37a494900, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerLastStand
+  _enableBoost: 1
+  _preset: 1
+  _restoreDirection: 1
+  _a:
+    powerMultiplier: 2
+    bootsInterval: 0.08
+    rosaryCharge: 0.8
+    lifetime: 2
+    bootsCost: 1
+    shotsPerPayment: 2
+    rosaryCost: 5
+  _b:
+    powerMultiplier: 1
+    bootsInterval: 0.04
+    rosaryCharge: 0.12
+    lifetime: 4
+    bootsCost: 1
+    shotsPerPayment: 2
+    rosaryCost: 5
+  _c:
+    powerMultiplier: 1
+    bootsInterval: 0.04
+    rosaryCharge: 0.12
+    lifetime: 4
+    bootsCost: 0
+    shotsPerPayment: 2
+    rosaryCost: 2
+--- !u!114 &603769645849902703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63058da176820f940b40feee5b081f04, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerDamageController
+  _startProtection: 2
+  _hitProtection: 1.5
+  _inputLock: 0.2
+  _bodyDamage: 1
+  _strength: 14.47
+  _knockbackDecay: 60
+  _maxKnockbackSpeed: 18
+  _lift: 0
+--- !u!114 &7885742107844159800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9764e10ddf7896446955495e5e405b00, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerGameFlowConnector
+--- !u!114 &2931608208836088286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7630861513171456973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 412995c437d7754468ad1361859784d0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.PlayerDamageVfx
+  _visual: {fileID: 8667047119411198882}
+  _shader: {fileID: 4800000, guid: 240f5911049daaa409d24d34d36c7d34, type: 3}
+  _flash: 1
+  _edge: 1
+  _hitSeconds: 0.2
+  _blinkStart: 1
+  _blinkHit: 1
+  _blinkInterval: 0.09
+  _minAlpha: 0.46
+  _ring: 1
+  _spark: 1
+  _pulse: 1
+  _burstSeconds: 0.48
+  _radius: 2.2
+  _particles: 34
+  _halo: 1
+  _outline: 1
+  _shots: 1
+  _gold: {r: 1, g: 0.68, b: 0.12, a: 1}
+  _glow: 0.95
+  _aura: 0.35
+  _trailGlow: 0.55
+  _palette: 2
+  _shotShader: {fileID: 4800000, guid: 447c438f6db7dda4686b158df99cefe0, type: 3}
+  _shotColor: {r: 1, g: 0.99215686, b: 0.9607843, a: 1}
+  _shotGlowColor: {r: 1, g: 0.9490196, b: 0.8039216, a: 1}
+  _shotGlowStrength: 0.48
+  _trailColor: {r: 1, g: 0.9843137, b: 0.91764706, a: 1}
+  _trailOpacity: 0.82
 --- !u!1 &7684141412442835385
 GameObject:
   m_ObjectHideFlags: 0

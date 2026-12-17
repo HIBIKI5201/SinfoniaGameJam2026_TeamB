@@ -28,6 +28,7 @@ namespace Yamamoto.Player
         private DirectionVfx _directions;
         private GravityController _gravity;
         private BoxCollider2D _player;
+        private PlayerDamageVfx _damage;
         private float _confirmed, _blink, _flow, _emission;
         private uint _sequence;
 
@@ -87,6 +88,7 @@ namespace Yamamoto.Player
             _eye.DirectionConfirmed += Confirm;
             _gravity = eye.GetComponent<GravityController>();
             _player = eye.GetComponent<BoxCollider2D>();
+            _damage = eye.GetComponent<PlayerDamageVfx>();
             _gravity.TurnStarted += _directions.Turn;
             var shared = _eye.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
             _lights.GetComponent<ParticleSystemRenderer>().sharedMaterial = shared;
@@ -219,6 +221,17 @@ namespace Yamamoto.Player
             var dir = _lamp.MoveDirection;
             _directions.Draw(axes, _detector.PlayerCenter - (Vector2)_view.transform.position,
                 _player.size.y * Mathf.Abs(_player.transform.lossyScale.y), 540f / size);
+            if (_damage != null)
+            {
+                Vector2 offset = _detector.PlayerCenter - (Vector2)_view.transform.position;
+                Vector2 pos = new Vector2(Vector2.Dot(offset, axes.RightDirection), Vector2.Dot(offset, axes.UpDirection));
+                _damage.Draw(_material, pos * (540f / size), 540f / size);
+            }
+            else
+            {
+                _material.SetVector("_Damage", Vector4.zero);
+                _material.SetVector("_Hero", Vector4.zero);
+            }
             _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 ? 1 : 0, _flow));
             _material.SetVector("_Angles", new Vector4(previous.x, previous.y, target.x, target.y));
             _material.SetVector("_Warning", Warning);

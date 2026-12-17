@@ -3,9 +3,21 @@ using UnityEngine;
 
 namespace Yamamoto.Player
 {
+    public enum DamageSource { Body, Projectile, Trap }
+
     /// <summary>通常被弾の発生源。敵の攻撃力を残機数には変換しない。</summary>
     public readonly struct PlayerDamageInfo
     {
+        public DamageSource Source { get; }
+        public Vector2 Direction { get; }
+
+        public PlayerDamageInfo(DamageSource source, Vector2 position, Vector2 direction, float strength)
+            : this(position, true, strength)
+        {
+            Source = source;
+            Direction = direction;
+        }
+
         public Vector2 SourceWorldPosition { get; }
         public bool EnableKnockback { get; }
         public float KnockbackPower { get; }
@@ -20,6 +32,8 @@ namespace Yamamoto.Player
             if (!float.IsFinite(knockbackPower) || knockbackPower < 0f)
                 throw new ArgumentOutOfRangeException(nameof(knockbackPower));
 
+            Source = DamageSource.Body;
+            Direction = Vector2.zero;
             SourceWorldPosition = sourceWorldPosition;
             EnableKnockback = enableKnockback;
             KnockbackPower = enableKnockback ? knockbackPower : 0f;
@@ -30,6 +44,14 @@ namespace Yamamoto.Player
     [DisallowMultipleComponent]
     public sealed class PlayerDamageReceiver : MonoBehaviour
     {
+        public float Remaining => Mathf.Max(0f, (float)(_nextHitTime - Time.timeAsDouble));
+        public bool IsInvincible => Protected || Remaining > 0f;
+        public bool CanTakeDamage => isActiveAndEnabled && _requestLifeLoss != null && Time.timeScale > 0f &&
+            _lastHitFrame != Time.frameCount && !IsInvincible;
+
+        internal bool Protected { get; set; }
+        internal void ProtectFor(float seconds) => _nextHitTime = Time.timeAsDouble + seconds;
+
         /// <summary>ゲーム開始時に1回、前回の通知先と無敵状態を置き換える。</summary>
         /// <param name="requestLifeLoss">被弾1回を受け取る残機側の処理。致死時は直ちにEndPlayを呼ぶ。</param>
         /// <param name="invincibleSeconds">被弾後の無敵時間（ゲーム内秒）。0でも同一フレームは重複不可。</param>
@@ -42,6 +64,7 @@ namespace Yamamoto.Player
 
             _requestLifeLoss = requestLifeLoss;
             _invincibleSeconds = invincibleSeconds;
+            Protected = false;
             _nextHitTime = 0d;
             _lastHitFrame = -1;
         }
@@ -50,9 +73,7 @@ namespace Yamamoto.Player
         /// <returns>致死を含む通常被弾の受理でtrue。未開始・無効・無敵・終了時はfalse。</returns>
         public bool TryTakeDamage(PlayerDamageInfo damageInfo)
         {
-            if (!isActiveAndEnabled || _requestLifeLoss == null ||
-                _lastHitFrame == Time.frameCount || Time.timeAsDouble < _nextHitTime)
-                return false;
+            if (!CanTakeDamage) return false;
 
             // 通知中に別の接触処理から呼ばれても残機を重ねて減らさない。
             _lastHitFrame = Time.frameCount;
@@ -65,6 +86,8 @@ namespace Yamamoto.Player
         public void EndPlay()
         {
             _requestLifeLoss = null;
+            Protected = false;
+            _nextHitTime = 0d;
         }
 
         private Action<PlayerDamageInfo> _requestLifeLoss;

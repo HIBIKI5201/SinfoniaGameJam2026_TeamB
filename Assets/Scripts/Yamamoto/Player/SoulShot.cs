@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Tilemaps;
 
 namespace Yamamoto.Player
 {
@@ -17,10 +16,15 @@ namespace Yamamoto.Player
         /// <returns>消費が成立した時のみtrue。失敗時、再入時、再試行時はfalse。</returns>
         public bool TrySpend(SoulManager souls, int soulCost, Collider2D projectile)
         {
+            return Spend(souls, soulCost, projectile, false);
+        }
+
+        private bool Spend(SoulManager souls, int soulCost, Collider2D projectile, bool allowFree)
+        {
             if (_attempted) return false;
             _attempted = true;
 
-            if (souls == null || soulCost <= 0 || projectile == null || !projectile.isTrigger)
+            if (souls == null || soulCost < (allowFree ? 0 : 1) || projectile == null || !projectile.isTrigger)
                 return false;
 
             // EnemyHitBoxのBullet用固定ダメージと弾側の処理が重なる構成では発射しない。
@@ -65,6 +69,54 @@ namespace Yamamoto.Player
         private CircleCollider2D _shape;
         private TrailRenderer _trail;
         private PlayerShooter _owner;
+        private SpriteRenderer _sprite;
+        private Color _baseTint, _trailStart, _trailEnd;
+
+        private Material _baseMaterial;
+        private Vector3 _baseScale;
+
+        internal void Tint(PlayerDamageVfx effects)
+        {
+            if (_trail == null || _sprite == null) return;
+            if (effects == null || !effects.EnhanceShots)
+            {
+                _sprite.sharedMaterial = _baseMaterial;
+                _sprite.transform.localScale = _baseScale;
+                _sprite.color = _baseTint;
+                _trail.startColor = _trailStart;
+                _trail.endColor = _trailEnd;
+                return;
+            }
+
+            var light = effects.ShotLight(Rosary, _sprite.sprite);
+            if (light == null)
+            {
+                _sprite.sharedMaterial = _baseMaterial;
+                _sprite.transform.localScale = _baseScale;
+                OriginalTint(effects.Gold, effects.TrailGlow);
+                return;
+            }
+            // 発光の余白だけ表示子を拡大。親の直径、軌跡の幅、Cast半径は変えない。
+            _sprite.transform.localScale = _baseScale * PlayerDamageVfx.LightScale;
+            _sprite.sharedMaterial = light;
+            _sprite.color = Color.white;
+            Color trail = effects.ShotTrail;
+            trail.a = _trailStart.a * effects.TrailOpacity;
+            _trail.startColor = trail;
+            trail.a = _trailEnd.a * effects.TrailOpacity;
+            _trail.endColor = trail;
+        }
+
+        private void OriginalTint(Color tint, float glow)
+        {
+            if (_trail == null) return;
+            Color ink = Rosary ? Color.Lerp(tint, Color.white, 0.46f) : tint;
+            ink *= 1f + glow;
+            ink.a = 1f;
+            _sprite.color = ink;
+            _trail.startColor = new Color(ink.r, ink.g, ink.b, _trailStart.a);
+            _trail.endColor = new Color(tint.r, tint.g, tint.b, _trailEnd.a);
+        }
         private float _diameter;
         private readonly HashSet<EnemyData> _hit = new HashSet<EnemyData>();
         private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(8);
@@ -79,18 +131,27 @@ namespace Yamamoto.Player
             _owner = owner;
             _shape = view.GetComponent<CircleCollider2D>();
             _trail = view.GetComponent<TrailRenderer>();
+            _sprite = view.GetComponentInChildren<SpriteRenderer>(true);
+            if (_sprite != null)
+            {
+                _baseTint = _sprite.color;
+                _baseMaterial = _sprite.sharedMaterial;
+                _baseScale = _sprite.transform.localScale;
+            }
+            _trailStart = _trail.startColor;
+            _trailEnd = _trail.endColor;
             _view.SetActive(false);
         }
 
         internal bool Launch(SoulManager souls, int cost, Vector2 origin, Vector2 direction,
-            float speed, float life, float power, float diameter, float scale)
+            float speed, float life, float power, float diameter, float scale, bool allowFree = false)
         {
             if (!Ready || Active || speed <= 0 || life <= 0 || power <= 0 || direction == Vector2.zero)
                 return false;
 
             _paid = _attempted = HasHit = false;
             _hit.Clear();
-            if (!TrySpend(souls, cost, _shape) || _owner.Ended) return false;
+            if (!Spend(souls, cost, _shape, allowFree) || _owner.Ended) return false;
             Direction = direction.normalized;
             Position = origin;
             Speed = speed;
@@ -130,7 +191,7 @@ namespace Yamamoto.Player
                 foreach (var hit in _hits)
                 {
                     if (hit.distance > nearest) continue;
-                    if (hit.collider is TilemapCollider2D && !hit.collider.isTrigger)
+                    if (PlayerMovement.IsTerrain(hit.collider) && !hit.collider.isTrigger)
                     {
                         nearest = hit.distance;
                         target = null;
@@ -188,6 +249,7 @@ namespace Yamamoto.Player
         internal void Stop()
         {
             Active = false;
+            Tint(null);
             // Play終了時はプレイヤーより先に弾の表示が破棄される場合がある。
             if (_trail != null) _trail.Clear();
             if (_view != null) _view.SetActive(false);

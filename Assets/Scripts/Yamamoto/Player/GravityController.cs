@@ -31,6 +31,7 @@ namespace Yamamoto.Player
         /// <summary>神の目側から設定した操作制限。</summary>
         public bool IsDivineEyeActive => _eye != null && _eye.IsDivineEyeActive;
         private DivineEyeController _eye;
+        private PlayerMovement _movement;
 
         /// <summary>途中角も含め、方向が変化したときに新しい重力の単位ベクトルを通知。</summary>
         public event Action<Vector2> OnGravityDirectionChanged;
@@ -45,7 +46,7 @@ namespace Yamamoto.Player
         {
             if (!isActiveAndEnabled || (quarterTurns != 1 && quarterTurns != -1))
                 return Reject(TurnResult.Invalid);
-            if (IsRotating) return Reject(TurnResult.Busy);
+            if (IsRotating || (_movement != null && _movement.IsMovementLocked)) return Reject(TurnResult.Busy);
             if (IsDivineEyeActive) return Reject(TurnResult.EyeActive);
 
             _from = _quarter * 90f;
@@ -108,6 +109,7 @@ namespace Yamamoto.Player
         private void Awake()
         {
             _eye = GetComponent<DivineEyeController>();
+            _movement = GetComponent<PlayerMovement>();
             _body = GetComponent<Rigidbody2D>();
             _clearance = new RotationClearance(GetComponent<BoxCollider2D>());
             _quarter = (Mathf.RoundToInt(_body.rotation / 90f) % 4 + 4) % 4;

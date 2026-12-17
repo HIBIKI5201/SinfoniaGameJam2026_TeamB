@@ -21,8 +21,23 @@ namespace Yamamoto.Player
         private static readonly Color Ice = new Color(0.45f, 0.94f, 1f);
         private static readonly Color WhiteBlue = new Color(0.78f, 0.9f, 1f);
 
+        private PlayerDamageVfx _damage;
+        private bool Powered => _damage != null && _damage.EnhanceShots;
+
+        internal void Burst(Color gold, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * 2.4f;
+                Vector2 v = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (1.3f + i % 5 * 0.6f);
+                Emit(_impacts, transform.position, v, 0.35f + i % 4 * 0.08f, 0.045f,
+                    i % 3 == 0 ? Color.white : gold);
+            }
+        }
+
         private void Awake()
         {
+            _damage = GetComponent<PlayerDamageVfx>();
             _temporaryCross.SetActive(_crossSprite == null);
             if (_crossSprite != null)
             {
@@ -78,7 +93,7 @@ namespace Yamamoto.Player
                     Vector2 start = Random.insideUnitCircle.normalized * Random.Range(0.16f, 0.42f);
                     float life = peak ? 0.095f : 0.22f;
                     Emit(_glow, start, -start / life, life, peak ? 0.05f : 0.03f,
-                        peak ? Color.white : new Color(0.61f, 0.82f, 1f, 0.65f));
+                        peak ? Color.white : Powered ? _damage.Gold : new Color(0.61f, 0.82f, 1f, 0.65f));
                 }
             }
             else _particles = 0;
@@ -92,7 +107,9 @@ namespace Yamamoto.Player
             _clock += dt;
             _ring.sprite = _frames[Frame];
             _ring.transform.localScale = Vector3.one * (40f / 64f * width);
-            _ring.color = new Color(1, 1, 1, Opacity * Mathf.Lerp(0.75f, 1f, _burst / 0.08f));
+            Color ring = Powered ? _damage.Gold * (1f + _damage.TrailGlow) : Color.white;
+            ring.a = Opacity * Mathf.Lerp(0.75f, 1f, _burst / 0.08f);
+            _ring.color = ring;
         }
 
         public void Flash(bool rosary)
@@ -101,7 +118,7 @@ namespace Yamamoto.Player
             var system = rosary ? _glow : _flash;
             Emit(system, Vector2.zero, Vector2.zero, 0.09f, 0.16f, Color.white);
             for (int i = 0; i < 12; i++)
-                Emit(system, Vector2.zero, Random.insideUnitCircle * 2.5f, 0.13f, 0.04f, rosary ? WhiteBlue : Ice);
+                Emit(system, Vector2.zero, Random.insideUnitCircle * 2.5f, 0.13f, 0.04f, Powered ? _damage.Gold : rosary ? WhiteBlue : Ice);
         }
 
         public void Impact(Vector2 position, bool enemy)
