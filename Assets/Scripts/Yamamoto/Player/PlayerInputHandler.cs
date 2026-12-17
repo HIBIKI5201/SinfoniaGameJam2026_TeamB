@@ -24,6 +24,10 @@ namespace Yamamoto.Player
         public bool RosaryHeld { get; }
         public Vector2 Pointer { get; }
 
+        internal PlayerCommands WithBootsPress(bool pressed) =>
+            new PlayerCommands(Horizontal, Jump, Shoot, QuarterTurns, ToggleEye, ScreenDirection,
+                pressed, BootsHeld, RosaryPressed, RosaryHeld, Pointer);
+
         internal PlayerCommands(float horizontal = 0f, bool jump = false, bool shoot = false,
             int quarterTurns = 0, bool toggleEye = false, Vector2 screenDirection = default,
             bool bootsPressed = false, bool bootsHeld = false, bool rosaryPressed = false,

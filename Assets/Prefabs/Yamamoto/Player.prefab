@@ -621,8 +621,8 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.41666666, y: 0.9791667}
-  m_EdgeRadius: 0
+  m_Size: {x: 0.37666667, y: 0.9391667}
+  m_EdgeRadius: 0.02
 --- !u!114 &4078327423299140582
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -795,7 +795,15 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   _maxSlopeAngle: 45
-  _seamDistance: 0.04
+  _seamDistance: 0.075
+  _edgeRadius: 0.02
+  _stepEnabled: 1
+  _stepLimit: 0.048
+  _followGround: 1
+  _knockbackAssist: 0
+  _recoilAssist: 0
+  _coyoteSeconds: 0.15
+  _bufferSeconds: 0.1
   _visual: {fileID: 8667047119411198882}
   _gravityAcceleration: 29.43
 --- !u!114 &8996383718577765080
