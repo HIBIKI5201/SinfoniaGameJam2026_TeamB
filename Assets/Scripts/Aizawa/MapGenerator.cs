@@ -15,6 +15,9 @@ public class MapGenerator : MonoBehaviour
     /// <summary> マップ中心から端までの距離 </summary>
     [SerializeField]
     private int _halfSize;
+    /// <summary> 壁破壊を行う回数 </summary>
+    [SerializeField]
+    private int _wallBrakeCount;
 
     /// <summary> 形状ごとのピース一覧の辞書 </summary>
     private readonly Dictionary<PieceShape, List<MapPiece>> _shapeAndPieces = new()
@@ -49,6 +52,12 @@ public class MapGenerator : MonoBehaviour
         BreakWall(ref grid, centor + Vector2.right);
         BreakWall(ref grid, centor - Vector2.down);
         BreakWall(ref grid, centor + Vector2.left);
+
+        //ランダムな内側の壁を壊す
+        for(int i = 0; i < 10; i++)
+        {
+            BreakWall(ref grid, new(Random.Range(1, size * 2), Random.Range(1, size * 2)));
+        }
 
         MapPiece startPiece = null;
 
