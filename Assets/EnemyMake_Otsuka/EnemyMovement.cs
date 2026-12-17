@@ -128,7 +128,7 @@ public class EnemyMovement : MonoBehaviour
             Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
             Ray2D ray = new Ray2D(transform.position, dir * 5);
             RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
-            Debug.DrawLine(ray.origin, hit.point, Color.red);
+            Debug.DrawLine(ray.origin, hit.point, Color.yellow);
             if (hit.collider == null)
             {
                 FlipX();
@@ -137,10 +137,10 @@ public class EnemyMovement : MonoBehaviour
         else
         {
 
-            Vector2 dir = new Vector2(_gravityCurrent.y, _dirX).normalized;
+            Vector2 dir = new Vector2(_gravityCurrent.x, _dirX).normalized;
             Ray2D ray = new Ray2D(transform.position, dir * 5);
             RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
-            Debug.DrawLine(ray.origin, hit.point, Color.red);
+            Debug.DrawLine(ray.origin, hit.point, Color.yellow);
             if (hit.collider == null)
             {
                 FlipX();
@@ -155,7 +155,6 @@ public class EnemyMovement : MonoBehaviour
     {
         if (_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
         {
-
             Vector2 dir = new Vector2(_dirX, 0).normalized;
             Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
             RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
@@ -167,13 +166,16 @@ public class EnemyMovement : MonoBehaviour
         }
         else
         {
-            Vector2 dir = new Vector2(0, _gravityCurrent.y).normalized;
+            Vector2 dir = new Vector2(0, _dirX).normalized;
             Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
             RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
             Debug.DrawLine(ray.origin, hit.point, Color.blue);
-            if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+            if (hit.collider != null )
             {
-                FlipX();
+                if( hit.collider.gameObject.CompareTag("Stage"))
+                {
+                    FlipX();
+                }
             }
         }
     }
