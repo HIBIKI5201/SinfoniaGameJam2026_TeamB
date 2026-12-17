@@ -126,8 +126,8 @@ public class EnemyMovement : MonoBehaviour
         if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
         {
             Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
-            Ray2D ray = new Ray2D(transform.position, dir * 5);
-            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
+            Ray2D ray = new Ray2D(transform.position, dir * 1);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 1.5f, ~_layer);
             Debug.DrawLine(ray.origin, hit.point, Color.yellow);
             if (hit.collider == null)
             {
@@ -139,7 +139,7 @@ public class EnemyMovement : MonoBehaviour
 
             Vector2 dir = new Vector2(_gravityCurrent.x, _dirX).normalized;
             Ray2D ray = new Ray2D(transform.position, dir * 5);
-            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 1.5f, ~_layer);
             Debug.DrawLine(ray.origin, hit.point, Color.yellow);
             if (hit.collider == null)
             {
