@@ -419,8 +419,12 @@ namespace Yamamoto.Player
             _collider.GetContacts(filter, _contacts);
             float minDot = Mathf.Cos(_maxSlopeAngle * Mathf.Deg2Rad);
             bool improved = _mode == TerrainMode.Improved;
+
             if ((_airborneJump || _recoil || _knockback != Vector2.zero) && Vector2.Dot(_body.linearVelocity, up) > 0.01f)
+            {
                 return false;
+            }
+
             foreach (ContactPoint2D contact in _contacts)
             {
                 if (!(contact.collider is TilemapCollider2D)) continue;
@@ -428,18 +432,34 @@ namespace Yamamoto.Player
                 if (Vector2.Dot(_body.linearVelocity, contact.normal) > 0.01f) continue;
                 return true;
             }
+
             // 猶予タイマーで接地を偽装しない。近接した床面の検出が必須。
-            if (_seamDistance <= 0f || (!_hadSupport && (!improved || _recent <= 0f))) return false;
-            if (improved && (_airborneJump || _recoil || _gravity.IsRotating ||
-                _knockback != Vector2.zero || Vector2.Dot(_body.linearVelocity, up) > 3f)) return false;
+            if (_seamDistance <= 0f || (!_hadSupport && (!improved || _recent < 0f)))
+            {
+                return false;
+            }
+
+            if (improved && (_recoil || _gravity.IsRotating ||
+                _knockback != Vector2.zero || Vector2.Dot(_body.linearVelocity, up) > 3f))
+            {
+                return false;
+            }
 
             Vector2 size = Vector2.Scale(_outerSize, transform.lossyScale);
             Vector2 center = _body.position - up * (size.y * 0.25f);
             Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
             float distance = size.y * 0.25f - strip.y * 0.5f + _seamDistance;
             Physics2D.BoxCast(center, strip, axes.RotationAngle, -up, filter, _hits, distance);
-            if (SupportedHit(up, minDot)) return true;
-            if (!improved) return false;
+
+            if (SupportedHit(up, minDot))
+            {
+                return true;
+            }
+
+            if (!improved)
+            {
+                return false;
+            }
 
             // 壁と同じTilemapにある床では幅のあるCastの先頭が側面になることがある。
             Vector2 foot = _body.position - up * (size.y * 0.5f - 0.08f);
@@ -449,14 +469,14 @@ namespace Yamamoto.Player
                 Physics2D.Raycast(point, -up, filter, _hits, 0.08f + _seamDistance);
                 if (SupportedHit(up, minDot)) return true;
             }
+
             return false;
         }
 
         private bool SupportedHit(Vector2 up, float minDot)
         {
             foreach (RaycastHit2D hit in _hits)
-                if (hit.distance > 0f && hit.collider is TilemapCollider2D &&
-                    Vector2.Dot(hit.normal, up) >= minDot) return true;
+                if (hit.distance > 0f && Vector2.Dot(hit.normal, up) >= minDot) return true;
             return false;
         }
     }
