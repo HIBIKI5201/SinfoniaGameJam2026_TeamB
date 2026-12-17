@@ -1,22 +1,20 @@
 using System.Collections.Generic;
-using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
-using UnityEngine.Android;
 using UnityEngine.Tilemaps;
 
 public class EnemyMovement : MonoBehaviour
 {
     public enum GravityDirectionName
     {
-        [InspectorName("下")]
-        Down,
         [InspectorName("上")]
         Up,
-        [InspectorName("左")]
-        Left,
         [InspectorName("右")]
-        Right
+        Right,
+        [InspectorName("下")]
+        Down,
+        [InspectorName("左")]
+        Left
     }
     /// <summary>EnemyStateがPlayerChaseのときに追跡する位置 </summary>
     [SerializeField, Header("追跡位置")]
@@ -51,6 +49,7 @@ public class EnemyMovement : MonoBehaviour
 
     public Vector2 UpDirection => -GravityDirection; //(0, 1)
     public Vector2 GravityCurrent => _gravityCurrent;
+    public GravityDirectionName GravityDirectionNameProp => _gravityDirectionName;
     
 
     public Vector2 RightDirection => new Vector2(-GravityDirection.y, GravityDirection.x);//( 1, 0);
@@ -263,18 +262,21 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void ChaseMove()
     {
-        if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+        if(_chasePosition != null)
         {
-
-            float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
-            _spriteRenderer.flipX = sigh < 0;
-            _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
-        }
-        else if (_gravityDirectionName == GravityDirectionName.Right || _gravityDirectionName == GravityDirectionName.Left)
-        {
-            float sigh = Mathf.Sign(_chasePosition.position.y - transform.position.y);
-            _spriteRenderer.flipX = sigh < 0;
-            _rb.linearVelocityY = _enemyData.CurrentSpeed * sigh;
+            float distance = Vector2.Distance(_chasePosition.position, transform.position);
+            if (_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+            {
+                float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
+                _spriteRenderer.flipX = sigh < 0;
+                _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
+            }
+            else if (_gravityDirectionName == GravityDirectionName.Right || _gravityDirectionName == GravityDirectionName.Left)
+            {
+                float sigh = Mathf.Sign(_chasePosition.position.y - transform.position.y);
+                _spriteRenderer.flipX = sigh < 0;
+                _rb.linearVelocityY = _enemyData.CurrentSpeed * sigh;
+            }
         }
     }
 
@@ -327,4 +329,9 @@ public class EnemyMovement : MonoBehaviour
             transform.rotation = Quaternion.Euler(0, 0, 90);
         }
     }
+    public void SetGravityEnum(GravityDirectionName gravity)
+    {
+        _gravityDirectionName = gravity;
+    }
+
 }
