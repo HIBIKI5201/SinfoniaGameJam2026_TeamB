@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 8584398973253549027}
   - component: {fileID: 5471768074409742393}
   - component: {fileID: 5230532611391107360}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: ChestPrefab
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28,9 +28,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1957961825773979455}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 2.3382568, y: -1.3779907, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.56867, y: 0.56867, z: 0.56867}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -153,6 +153,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chest
   _chestSoulAmount: 10
+  _chestSoulCount: 0
   _openEvent:
     m_PersistentCalls:
       m_Calls: []
