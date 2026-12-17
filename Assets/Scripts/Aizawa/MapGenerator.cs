@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
@@ -7,8 +8,40 @@ using UnityEngine;
 /// </summary>
 public class MapGenerator : MonoBehaviour
 {
+    #if UNITY_EDITOR
     [SerializeField]
-    private List<GameObject> _piecePrefabs;
+    private DefaultAsset _folder;
+
+    void OnValidate()
+    {
+        if(_folder == null)
+        {
+            return;
+        }
+
+        var path = AssetDatabase.GetAssetPath(_folder);
+
+        if(!AssetDatabase.IsValidFolder(path))
+        {
+            return;
+        }
+
+        _piecePrefabs.Clear();
+        var guids = AssetDatabase.FindAssetGUIDs("t:Prefab", new[]{path});
+
+        foreach(var guid in guids)
+        {
+            var prefab = AssetDatabase.LoadAssetByGUID<GameObject>(guid);
+            if(prefab != null)
+            {
+                _piecePrefabs.Add(prefab);
+            }
+        }
+    }
+    #endif
+
+    [SerializeField]
+    private List<GameObject> _piecePrefabs = new();
     /// <summary> ピース間の距離 </summary>
     [SerializeField]
     private float _piecesSpace;
