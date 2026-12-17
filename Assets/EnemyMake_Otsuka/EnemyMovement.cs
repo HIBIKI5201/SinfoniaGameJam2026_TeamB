@@ -123,13 +123,28 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void RayCastFlip()
     {
-        Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
-        Ray2D ray = new Ray2D(transform.position, dir * 5);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
-        Debug.DrawLine(ray.origin, hit.point, Color.red);
-        if (hit.collider == null)
+        if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
         {
-            FlipX();
+            Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
+            Ray2D ray = new Ray2D(transform.position, dir * 5);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
+            Debug.DrawLine(ray.origin, hit.point, Color.red);
+            if (hit.collider == null)
+            {
+                FlipX();
+            }
+        }
+        else
+        {
+
+            Vector2 dir = new Vector2(_gravityCurrent.y, _dirX).normalized;
+            Ray2D ray = new Ray2D(transform.position, dir * 5);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 5, ~_layer);
+            Debug.DrawLine(ray.origin, hit.point, Color.red);
+            if (hit.collider == null)
+            {
+                FlipX();
+            }
         }
     }
 
@@ -138,13 +153,28 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void HorizontalRayCastFlip()
     {
-        Vector2 dir = new Vector2(_dirX, _gravityCurrent.y).normalized;
-        Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
-        Debug.DrawLine(ray.origin, hit.point, Color.blue);
-        if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+        if (_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
         {
-            FlipX();
+
+            Vector2 dir = new Vector2(_dirX, 0).normalized;
+            Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
+            Debug.DrawLine(ray.origin, hit.point, Color.blue);
+            if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+            {
+                FlipX();
+            }
+        }
+        else
+        {
+            Vector2 dir = new Vector2(0, _gravityCurrent.y).normalized;
+            Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
+            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
+            Debug.DrawLine(ray.origin, hit.point, Color.blue);
+            if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+            {
+                FlipX();
+            }
         }
     }
 
