@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
@@ -7,14 +8,49 @@ using UnityEngine;
 /// </summary>
 public class MapGenerator : MonoBehaviour
 {
+    #if UNITY_EDITOR
     [SerializeField]
-    private List<GameObject> _piecePrefabs;
+    private DefaultAsset _folder;
+
+    void OnValidate()
+    {
+        if(_folder == null)
+        {
+            return;
+        }
+
+        var path = AssetDatabase.GetAssetPath(_folder);
+
+        if(!AssetDatabase.IsValidFolder(path))
+        {
+            return;
+        }
+
+        _piecePrefabs.Clear();
+        var guids = AssetDatabase.FindAssetGUIDs("t:Prefab", new[]{path});
+
+        foreach(var guid in guids)
+        {
+            var prefab = AssetDatabase.LoadAssetByGUID<GameObject>(guid);
+            if(prefab != null)
+            {
+                _piecePrefabs.Add(prefab);
+            }
+        }
+    }
+    #endif
+
+    [SerializeField]
+    private List<GameObject> _piecePrefabs = new();
     /// <summary> ピース間の距離 </summary>
     [SerializeField]
     private float _piecesSpace;
     /// <summary> マップ中心から端までの距離 </summary>
     [SerializeField]
     private int _halfSize;
+    /// <summary> 壁破壊を行う回数 </summary>
+    [SerializeField]
+    private int _wallBrakeCount;
 
     /// <summary> 形状ごとのピース一覧の辞書 </summary>
     private readonly Dictionary<PieceShape, List<MapPiece>> _shapeAndPieces = new()
@@ -49,6 +85,12 @@ public class MapGenerator : MonoBehaviour
         BreakWall(ref grid, centor + Vector2.right);
         BreakWall(ref grid, centor - Vector2.down);
         BreakWall(ref grid, centor + Vector2.left);
+
+        //ランダムな内側の壁を壊す
+        for(int i = 0; i < 10; i++)
+        {
+            BreakWall(ref grid, new(Random.Range(1, size * 2), Random.Range(1, size * 2)));
+        }
 
         MapPiece startPiece = null;
 
