@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.AppUI.Core;
 using Unity.AppUI.UI;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -41,6 +42,9 @@ public class EnemyMovement : MonoBehaviour
     private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(4);
     [SerializeField, Range(0f, 89f)]
     private float _maxSlopeAngle = 45f;
+
+    //あとでしっかりしろ
+
     /// <summary>The current gravity vector.</summary>
     private Vector2 _gravityCurrent;
     public Vector2 _gravityDirection = new Vector2(0, -1);
@@ -332,6 +336,26 @@ public class EnemyMovement : MonoBehaviour
     public void SetGravityEnum(GravityDirectionName gravity)
     {
         _gravityDirectionName = gravity;
+    }
+    public void FloorAquiped()
+    {
+        float footDistance = transform.localScale.y / 2;
+        Vector2 progressDir = new Vector2();
+        if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+        {
+            progressDir = new Vector2(_dirX, 0).normalized;
+        }
+        else
+        {
+            progressDir = new Vector2(0, _dirX).normalized;
+        }
+        Ray2D ray = new Ray2D(new Vector2(transform.position.x, transform.position.y - footDistance), progressDir * 0.2f);
+        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.2f, ~_layer);
+        Debug.DrawLine(ray.origin, hit.point, Color.deepPink);
+        if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
+        {
+            FlipX();
+        }
     }
 
 }
