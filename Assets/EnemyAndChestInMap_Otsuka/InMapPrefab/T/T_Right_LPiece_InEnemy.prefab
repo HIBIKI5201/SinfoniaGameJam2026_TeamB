@@ -86,7 +86,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: _gravityDirectionName
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name
@@ -102,6 +102,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
   m_PrefabInstance: {fileID: 310700671221925377}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5967222959747060934 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+  m_PrefabInstance: {fileID: 310700671221925377}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c5e0ad09791ec4da376d0541e05657, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
 --- !u!1001 &1757019980516805351
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -156,7 +167,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: _gravityDirectionName
-      value: 0
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name
@@ -172,6 +183,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
   m_PrefabInstance: {fileID: 1757019980516805351}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5684160016149911584 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+  m_PrefabInstance: {fileID: 1757019980516805351}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c5e0ad09791ec4da376d0541e05657, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
 --- !u!1001 &1945074567907958557
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -188,6 +210,30 @@ PrefabInstance:
       propertyPath: m_TagString
       value: Stage
       objectReference: {fileID: 0}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: _enemies.Array.size
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: '_enemies.Array.data[0]'
+      value: 
+      objectReference: {fileID: 993792212680093752}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: '_enemies.Array.data[1]'
+      value: 
+      objectReference: {fileID: 5684160016149911584}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: '_enemies.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2449043439145789298}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: '_enemies.Array.data[3]'
+      value: 
+      objectReference: {fileID: 5967222959747060934}
+    - target: {fileID: 5307424484732617199, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
+      propertyPath: '_enemies.Array.data[4]'
+      value: 
+      objectReference: {fileID: 345865975214824468}
     - target: {fileID: 7152458069453320835, guid: 2c8d696731ef5435ca54adb726959fae, type: 3}
       propertyPath: m_LocalPosition.x
       value: 1.02
@@ -291,7 +337,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: _gravityDirectionName
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name
@@ -302,6 +348,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+--- !u!114 &345865975214824468 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+  m_PrefabInstance: {fileID: 5930328605975187155}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c5e0ad09791ec4da376d0541e05657, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
 --- !u!4 &5571844615558842674 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
@@ -355,6 +412,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+      propertyPath: _gravityDirectionName
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name
       value: Enemy
@@ -364,6 +425,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+--- !u!114 &993792212680093752 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+  m_PrefabInstance: {fileID: 6578257085152584447}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c5e0ad09791ec4da376d0541e05657, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
 --- !u!4 &4923912879503353118 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
@@ -419,7 +491,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: _gravityDirectionName
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6531658597740913385, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
       propertyPath: m_Name
@@ -430,6 +502,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+--- !u!114 &2449043439145789298 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6232983223386755783, guid: 081d4f44a049c134789416f0b6142d75, type: 3}
+  m_PrefabInstance: {fileID: 8609969066320786869}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c5e0ad09791ec4da376d0541e05657, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
 --- !u!4 &7521900220307026516 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2242767713392117729, guid: 081d4f44a049c134789416f0b6142d75, type: 3}

@@ -11,6 +11,8 @@ public class MapPiece : MonoBehaviour
     [SerializeField]
     private GameObject _startingStation;
     [SerializeField]
+    private List<EnemyMovement> _enemies = new();
+    [SerializeField]
     private PieceShape _shape;
     /// <summary> 4辺それぞれの出入り口の配置 </summary>
     [SerializeField]
@@ -56,6 +58,8 @@ public class MapPiece : MonoBehaviour
         var rot = transform.localEulerAngles;
         rot.z = (int)dir * -90;
         transform.localEulerAngles = rot;
+
+        _enemies.ForEach(e => e.SetGravityEnum((EnemyMovement.GravityDirectionName)(((int)e.GravityDirectionNameProp + (int)dir) % 4)));
     }
 
     /// <summary>
