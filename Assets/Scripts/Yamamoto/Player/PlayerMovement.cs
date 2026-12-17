@@ -13,7 +13,7 @@ namespace Yamamoto.Player
         public PlayerAxes Axes => _gravity.Axes;
 
         /// <summary>現在の上方向に体を支えている地形があるか。</summary>
-        public bool IsGrounded => isActiveAndEnabled && !_jumpStarted && HasSupport(Axes);
+        public bool IsGrounded => isActiveAndEnabled && !_turnPending && !_jumpStarted && HasSupport(Axes);
 
         /// <summary>通常移動とジャンプを受け付けない間はtrue。</summary>
         public bool IsMovementLocked { get; private set; }
@@ -26,7 +26,11 @@ namespace Yamamoto.Player
         public void SetMovementLocked(bool locked)
         {
             IsMovementLocked = locked;
-            if (locked) HorizontalInput = 0f;
+            if (locked)
+            {
+                HorizontalInput = 0f;
+                ClearJumpInput();
+            }
         }
 
         /// <summary>次の物理更新から使う左右入力を設定する。</summary>
@@ -36,17 +40,106 @@ namespace Yamamoto.Player
             HorizontalInput = IsMovementLocked ? 0f : Mathf.Clamp(horizontalInput, -1f, 1f);
         }
 
-        /// <summary>接地中に限り、重力と反対向きに力積を加える。</summary>
-        /// <returns>この呼び出しでジャンプした場合だけtrue。</returns>
+        /// <summary>床による支持と、操作上のジャンプ許可を分ける。</summary>
+        public bool CanJump => AcceptsJump && !_jumpStarted &&
+            (IsGrounded || _coyote > 0f || (_hadSupport && CanLeaveFloor && _coyoteSeconds > 0f));
+        public float CoyoteRemaining => _hadSupport && !IsGrounded && CanLeaveFloor ? _coyoteSeconds : _coyote;
+        private bool CanLeaveFloor => !_airborneJump && !_recoil && _knockback == Vector2.zero;
+        public float BufferRemaining => _buffer;
+        internal float SeamDistance => _seamDistance;
+        public float LastStepHeight { get; private set; }
+        public bool Recoiling => _recoil;
+
+        private bool AcceptsJump => isActiveAndEnabled && !IsMovementLocked && Time.timeScale > 0f &&
+            !_gravity.IsRotating && !_gravity.IsDivineEyeActive && !_turnPending &&
+            (_shooter == null || !_shooter.Ended);
+
+        // TryJump は従来どおり即時の成否を返す。先行入力は押下イベントからだけ登録する。
         public bool TryJump()
         {
-            if (IsMovementLocked || !IsGrounded) return false;
+            if (!CanJump) return false;
+            Jump();
+            return true;
+        }
 
-            // 接触点が次の物理計算まで残っても、再度ジャンプさせない。
+        internal bool RequestJump()
+        {
+            if (!AcceptsJump) return false;
+            if (TryJump()) return true;
+            if (!_jumpStarted && LandingSoon())
+            {
+                _buffer = _bufferSeconds;
+                _waitingForFloor = true;
+            }
+            return false;
+        }
+
+        // 聖靴と同じキーなので、落下中の押し直しに限り着地を予測する。
+        // 予測は入力の振り分けだけに使い、実際の支持が得られるまでは跳ばない。
+        private bool LandingSoon()
+        {
+            if (_bufferSeconds <= 0f) return false;
+            Vector2 down = Axes.GravityDirection;
+            Vector2 velocity = _body.linearVelocity;
+            if (Vector2.Dot(velocity, down) < 0f) return false;
+            float t = _bufferSeconds;
+            Vector2 path = velocity * t + down * (0.5f * _gravityAcceleration * t * (t + Time.fixedDeltaTime));
+            Vector2 size = Vector2.Scale(_outerSize, transform.lossyScale);
+            var filter = new ContactFilter2D { useTriggers = false };
+            filter.SetLayerMask(_groundLayers);
+            Vector2 start = _body.position + down * (size.y * 0.5f - 0.02f);
+            path += down * 0.025f;
+            Physics2D.BoxCast(start, new Vector2(size.x * 0.94f, 0.02f), Axes.RotationAngle,
+                path.normalized, filter, _hits, path.magnitude);
+            return SupportedHit(-down, Mathf.Cos(_maxSlopeAngle * Mathf.Deg2Rad));
+        }
+
+        internal bool WaitingForFloor => _waitingForFloor;
+
+        internal bool TakeBufferedJump()
+        {
+            bool jumped = _bufferedJump;
+            _bufferedJump = false;
+            return jumped;
+        }
+
+        private void Jump()
+        {
+            // 猶予ジャンプでは落下速度や聖靴の上昇速度を重ねない。横方向の慣性は維持。
+            if (!IsGrounded)
+            {
+                Vector2 up = Axes.UpDirection;
+                _body.linearVelocity -= up * Vector2.Dot(_body.linearVelocity, up);
+            }
+            _waitingForFloor = false;
             _jumpStarted = true;
             _hadSupport = false;
+            _coyote = _buffer = _recent = 0f;
+            _recoil = false;
+            _airborneJump = true;
             _body.AddForce(Axes.UpDirection * _jumpImpulse, ForceMode2D.Impulse);
-            return true;
+        }
+
+        internal void ClearJumpInput()
+        {
+            _waitingForFloor = _bufferedJump = false;
+            _coyote = _buffer = _recent = 0f;
+            _hadSupport = false;
+        }
+
+        private void OnTurn(int direction)
+        {
+            ClearJumpInput();
+            _turnPending = true;
+        }
+
+        private void ResetMotionState()
+        {
+            ClearJumpInput();
+            _recoil = _airborneJump = _jumpStarted = false;
+            // 再配置直後には直前の床の接触点が1ステップ残ることがある。
+            _turnPending = true;
+            LastStepHeight = 0f;
         }
 
         /// <summary>発射時の上方向だけ補正する。通常ジャンプの速さを制限しない。</summary>
@@ -64,7 +157,14 @@ namespace Yamamoto.Player
             float speed = Vector2.Dot(velocity, up);
             if (speed >= maximum) return false;
             float target = Mathf.Clamp(speed + addition, minimum, maximum);
+            // 離地と同じ描画フレームの発射でも、物理更新前の猶予を一度だけ確定する。
+            if (_hadSupport && !IsGrounded && CanLeaveFloor)
+            {
+                _hadSupport = false;
+                _coyote = _coyoteSeconds;
+            }
             _body.linearVelocity = velocity + up * (target - speed);
+            _recoil = target > 0f;
             return true;
         }
 
@@ -83,8 +183,29 @@ namespace Yamamoto.Player
         [SerializeField, Tooltip("このレイヤー上のTilemapCollider2Dだけを地形にする")]
         private LayerMask _groundLayers = 1;
         [SerializeField, Range(0f, 89f)] private float _maxSlopeAngle = 45f;
-        [SerializeField, Min(0f), Tooltip("足裏から地形の継ぎ目を確認する距離（ユニット）")]
-        private float _seamDistance = 0.04f;
+        [SerializeField, Range(0f, 0.15f), Tooltip("歩行中に足裏の小さな隙間を調べる距離（ユニット）")]
+        private float _seamDistance = 0.075f;
+        [Header("地形補助（距離はユニット）")]
+        [SerializeField, Range(0f, 0.08f), Tooltip("外寸を維持して角を丸める半径。再生中も変更可能")]
+        private float _edgeRadius = 0.02f;
+        [SerializeField, Tooltip("歩行中の足元の突起だけを補助する")] private bool _stepEnabled = true;
+        [SerializeField, Range(0f, 0.15f), Tooltip("足裏からの許容段差。0で無効")]
+        private float _stepLimit = 0.048f;
+        [SerializeField, Tooltip("床を確認できたときだけ、凹凸による小さな跳ねを抑える")]
+        private bool _followGround = true;
+        [SerializeField, Tooltip("ノックバック中の段差補助。操作ロックが常に優先")]
+        private ForceAssist _knockbackAssist = ForceAssist.Off;
+        [SerializeField, Tooltip("聖靴反動中の段差補助。上昇中は常に無効")]
+        private ForceAssist _recoilAssist = ForceAssist.Off;
+
+        [Header("ジャンプ猶予（ゲーム内秒）")]
+        [SerializeField, Range(0f, 0.3f), Tooltip("歩いて離地した直後、1度だけジャンプできる時間")]
+        private float _coyoteSeconds = 0.15f;
+        [SerializeField, Range(0f, 0.2f), Tooltip("着地前の押下を保持する時間。長押しで更新しない")]
+        private float _bufferSeconds = 0.10f;
+
+        internal enum ForceAssist { Off, Half, Tiny, Walking }
+        private readonly TerrainStepProbe _step = new TerrainStepProbe();
         [SerializeField] private SpriteRenderer _visual;
 
         [SerializeField, Min(0f), Tooltip("プレイヤー専用の重力加速度（ユニット/秒²）")]
@@ -97,6 +218,61 @@ namespace Yamamoto.Player
         private Rigidbody2D _body;
         private BoxCollider2D _collider;
         private bool _jumpStarted;
+        private bool _waitingForFloor, _bufferedJump;
+        private bool _airborneJump, _turnPending, _recoil;
+        private float _buffer, _coyote, _recent;
+        private PlayerShooter _shooter;
+        private Vector2 _outerSize;
+        private float _appliedRadius = -1f;
+
+        // 比較シーン用。値はインスタンスごとに切り替え、Prefabや他のプレイヤーに書き戻さない。
+        internal enum TerrainMode { Original, H3, Improved }
+        private TerrainMode _mode = TerrainMode.Improved;
+        internal void ConfigureTerrain(TerrainMode mode, float coyote, float buffer, bool steps, bool follow)
+        {
+            _mode = mode;
+            _edgeRadius = mode == TerrainMode.Original ? 0f : 0.02f;
+            _seamDistance = mode == TerrainMode.Original ? 0.04f : 0.075f;
+            _stepLimit = mode == TerrainMode.H3 ? 0.085f : 0.048f;
+            _stepEnabled = steps && mode != TerrainMode.Original;
+            _followGround = follow && mode == TerrainMode.Improved;
+            _coyoteSeconds = Mathf.Clamp(coyote, 0f, 0.3f);
+            _bufferSeconds = Mathf.Clamp(buffer, 0f, 0.2f);
+            ApplyRadius();
+            ResetMotionState();
+        }
+
+        private void OnValidate()
+        {
+            _edgeRadius = Limit(_edgeRadius, 0.08f);
+            _stepLimit = Limit(_stepLimit, 0.15f);
+            _seamDistance = Limit(_seamDistance, 0.15f);
+            _coyoteSeconds = Limit(_coyoteSeconds, 0.3f);
+            _bufferSeconds = Limit(_bufferSeconds, 0.2f);
+        }
+
+        private static float Limit(float value, float max) => float.IsFinite(value) ? Mathf.Clamp(value, 0f, max) : 0f;
+
+        private void ApplyRadius()
+        {
+            float radius = Mathf.Min(_edgeRadius, 0.45f * Mathf.Min(_outerSize.x, _outerSize.y));
+            if (_appliedRadius == radius) return;
+            _appliedRadius = radius;
+            _collider.edgeRadius = 0f;
+            _collider.size = _outerSize - Vector2.one * (2f * radius);
+            _collider.edgeRadius = radius;
+        }
+
+        private static float AssistedLimit(ForceAssist mode, float limit)
+        {
+            switch (mode)
+            {
+                case ForceAssist.Walking: return limit;
+                case ForceAssist.Half: return limit * 0.5f;
+                case ForceAssist.Tiny: return Mathf.Min(limit, 0.03f);
+                default: return 0f;
+            }
+        }
 
         // 物理衝突で止められた速度を、次の発動で復活させない。
         private Vector2 _knockback;
@@ -106,11 +282,17 @@ namespace Yamamoto.Player
 
         public void ApplyKnockback(Vector2 worldVelocity)
         {
+            if (worldVelocity == Vector2.zero) return;
+            ClearJumpInput();
             _knockback += worldVelocity;
             _body.linearVelocity += worldVelocity;
         }
 
-        internal void ResetKnockback() => _knockback = Vector2.zero;
+        internal void ResetKnockback()
+        {
+            _knockback = Vector2.zero;
+            ResetMotionState();
+        }
 
         private void LimitKnockback()
         {
@@ -122,6 +304,7 @@ namespace Yamamoto.Player
         internal void BeginEye()
         {
             HorizontalInput = 0f;
+            ClearJumpInput();
             LimitKnockback();
             _body.linearVelocity = _knockback;
         }
@@ -133,19 +316,61 @@ namespace Yamamoto.Player
             _body = GetComponent<Rigidbody2D>();
             _body.gravityScale = 0f;
             _collider = GetComponent<BoxCollider2D>();
+            _outerSize = _collider.size + Vector2.one * (2f * _collider.edgeRadius);
+            _shooter = GetComponent<PlayerShooter>();
+            ApplyRadius();
+        }
+
+        private void OnEnable()
+        {
+            _gravity.TurnStarted += OnTurn;
         }
 
         private void OnDisable()
         {
             HorizontalInput = 0f;
-            _jumpStarted = false;
-            _hadSupport = false;
+            _gravity.TurnStarted -= OnTurn;
+            ResetMotionState();
         }
 
         private void FixedUpdate()
         {
+            ApplyRadius();
+            // 接触で失った外力を先に除き、同じ方向の再加速をノックバックと誤認しない。
+            if (_knockback != Vector2.zero) LimitKnockback();
+            LastStepHeight = 0f;
+            bool rotating = _gravity.IsRotating;
             bool grounded = IsGrounded;
-            _hadSupport = grounded;
+            float dt = Time.fixedDeltaTime;
+            if (!rotating && _turnPending)
+            {
+                // 終端の姿勢を物理計算するまでは直前の接触を使わない。
+                _turnPending = false;
+                grounded = false;
+            }
+            bool free = AcceptsJump;
+            if (grounded) _airborneJump = false;
+            if (grounded || Vector2.Dot(_body.linearVelocity, Axes.UpDirection) < -0.8f) _recoil = false;
+
+            if (!free) ClearJumpInput();
+            else
+            {
+                // 正常な離地でのみ開始する。反動中の残り時間も同じ物理時計で減らす。
+                if (!grounded && _hadSupport && CanLeaveFloor)
+                    _coyote = _coyoteSeconds;
+                _coyote = grounded || _coyote <= dt + 0.00001f ? 0f : _coyote - dt;
+                _recent = grounded ? 0.04f : Mathf.Max(0f, _recent - dt);
+                if (_waitingForFloor && grounded)
+                {
+                    Jump();
+                    _bufferedJump = true;
+                    grounded = false;
+                }
+                // 直前の物理ステップ終端（期限ちょうど）の接地も受け付ける。
+                if (_buffer + 0.00001f < dt) _waitingForFloor = false;
+                _buffer = Mathf.Max(0f, _buffer - dt);
+                _hadSupport = grounded;
+            }
             _jumpStarted = false;
             float speed = grounded ? _groundSpeed : _airSpeed;
             float acceleration = grounded ? _groundAcceleration : _airAcceleration;
@@ -166,6 +391,23 @@ namespace Yamamoto.Player
             }
             float multiplier = _eye != null && _eye.IsDivineEyeActive ? EyeGravityMultiplier : 1f;
             _body.AddForce(Axes.GravityDirection * (_gravityAcceleration * _body.mass * multiplier));
+            bool walking = free && HorizontalInput != 0f && !_airborneJump;
+            bool improved = _mode == TerrainMode.Improved;
+            float vertical = Vector2.Dot(_body.linearVelocity, Axes.UpDirection);
+            if (walking && grounded && improved && _followGround && !_recoil &&
+                _knockback == Vector2.zero && vertical > 0.01f && vertical < 3f)
+            {
+                // 足裏に床がある場合だけ、丸い角が小突起から受けた上向きの成分を抑える。
+                _body.linearVelocity -= Axes.UpDirection * vertical;
+            }
+            if (walking && _stepEnabled && (grounded || (improved && _recent > 0f)))
+            {
+                float limit = _stepLimit;
+                if (_knockback != Vector2.zero) limit = AssistedLimit(_knockbackAssist, limit);
+                if (_recoil) limit = AssistedLimit(_recoilAssist, limit);
+                LastStepHeight = _step.Lift(Axes, _body, _collider, limit, HorizontalInput,
+                    _gravityAcceleration, _contacts, grounded, improved);
+            }
             if (HorizontalInput != 0f) _visual.flipX = HorizontalInput < 0f;
         }
 
@@ -176,30 +418,45 @@ namespace Yamamoto.Player
             filter.SetLayerMask(_groundLayers);
             _collider.GetContacts(filter, _contacts);
             float minDot = Mathf.Cos(_maxSlopeAngle * Mathf.Deg2Rad);
+            bool improved = _mode == TerrainMode.Improved;
+            if ((_airborneJump || _recoil || _knockback != Vector2.zero) && Vector2.Dot(_body.linearVelocity, up) > 0.01f)
+                return false;
             foreach (ContactPoint2D contact in _contacts)
             {
                 if (!(contact.collider is TilemapCollider2D)) continue;
                 if (Vector2.Dot(contact.normal, up) < minDot) continue;
-                // 離陸直後など、前回の接触面から離れている間は支えに数えない。
                 if (Vector2.Dot(_body.linearVelocity, contact.normal) > 0.01f) continue;
                 return true;
             }
-            // タイルのわずかな凹凸で接触が抜けたときだけ足裏の下を調べる。
-            // 空中からの着地を先取りせず、足場を離れた後の猶予時間も設けない。
-            if (!_hadSupport || _seamDistance <= 0f) return false;
+            // 猶予タイマーで接地を偽装しない。近接した床面の検出が必須。
+            if (_seamDistance <= 0f || (!_hadSupport && (!improved || _recent <= 0f))) return false;
+            if (improved && (_airborneJump || _recoil || _gravity.IsRotating ||
+                _knockback != Vector2.zero || Vector2.Dot(_body.linearVelocity, up) > 3f)) return false;
 
-            Vector2 size = _collider.size * (Vector2)transform.lossyScale;
-            Vector2 center = _body.position + axes.GravityDirection * (size.y * 0.25f);
+            Vector2 size = Vector2.Scale(_outerSize, transform.lossyScale);
+            Vector2 center = _body.position - up * (size.y * 0.25f);
             Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
             float distance = size.y * 0.25f - strip.y * 0.5f + _seamDistance;
-            Physics2D.BoxCast(center, strip, axes.RotationAngle, axes.GravityDirection,
-                filter, _hits, distance);
-            foreach (RaycastHit2D hit in _hits)
+            Physics2D.BoxCast(center, strip, axes.RotationAngle, -up, filter, _hits, distance);
+            if (SupportedHit(up, minDot)) return true;
+            if (!improved) return false;
+
+            // 壁と同じTilemapにある床では幅のあるCastの先頭が側面になることがある。
+            Vector2 foot = _body.position - up * (size.y * 0.5f - 0.08f);
+            for (int n = -1; n <= 1; n++)
             {
-                // 開始時点で壁と重なると、法線にキャストの逆方向が返るため除く。
+                Vector2 point = foot + axes.RightDirection * (size.x * 0.43f * n);
+                Physics2D.Raycast(point, -up, filter, _hits, 0.08f + _seamDistance);
+                if (SupportedHit(up, minDot)) return true;
+            }
+            return false;
+        }
+
+        private bool SupportedHit(Vector2 up, float minDot)
+        {
+            foreach (RaycastHit2D hit in _hits)
                 if (hit.distance > 0f && hit.collider is TilemapCollider2D &&
                     Vector2.Dot(hit.normal, up) >= minDot) return true;
-            }
             return false;
         }
     }

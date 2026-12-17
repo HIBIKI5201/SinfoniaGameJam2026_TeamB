@@ -36,6 +36,7 @@ namespace Yamamoto.Player
                 (_shooter != null && _shooter.Ended))
             {
                 _movement.SetHorizontalInput(0f);
+                _movement.ClearJumpInput();
                 _input.RequireRelease();
                 return;
             }
@@ -52,7 +53,11 @@ namespace Yamamoto.Player
                 return;
             }
             _movement.SetHorizontalInput(commands.Horizontal);
-            bool jumped = commands.Jump && _movement.TryJump();
+            bool buffered = _movement.TakeBufferedJump();
+            bool jumped = buffered || (commands.BootsPressed && _movement.RequestJump());
+            // 先行入力を聖靴で打ち消さない。着地時も長押し中なら通常の発射待ちへ。
+            if (_movement.WaitingForFloor || buffered)
+                commands = commands.WithBootsPress(buffered && commands.BootsHeld);
             if (commands.QuarterTurns != 0 && !_movement.IsMovementLocked)
                 _gravity.TryRotateGravity(commands.QuarterTurns);
             if (_shooter != null && _shooter.isActiveAndEnabled)
