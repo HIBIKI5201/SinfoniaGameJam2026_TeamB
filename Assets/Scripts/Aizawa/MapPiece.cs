@@ -38,6 +38,15 @@ public class MapPiece : MonoBehaviour
     }
 
     /// <summary>
+    /// プレイヤーを生成する
+    /// </summary>
+    public void SpawnPlayer()
+    {
+        var spawner = _startingStation.transform.GetComponentInChildren<PlayerSpawn>();
+        spawner.SpawnPlayer();
+    }
+
+    /// <summary>
     /// ピースを特定の方向に向かせる
     /// </summary>
     /// <param name="dir">向かせる方向</param>
