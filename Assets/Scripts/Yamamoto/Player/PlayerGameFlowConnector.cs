@@ -64,7 +64,7 @@ namespace Yamamoto.Player
 
         private void OutOfBounds(MiasmaDetector area)
         {
-            if (_game != null && _damage.Playing) _game.EndGame(false);
+            if (_game != null && _damage.Playing) _game.RequestDefeat(DefeatReason.Miasma);
         }
 
         public void Disconnect()

@@ -39,9 +39,12 @@ public class Soul : MonoBehaviour
     /// </summary>
     public void Disabled()
     {
+        // 契約直前の回収と到着通知が重なっても先にプールに戻す。
+        if (!gameObject.activeSelf || SoulManager.Instance == null) return;
+        int amount = _amount;
         _soulStateEnum = SoulState.Floating;
-        SoulManager.Instance.AddSoul(_amount);
         gameObject.SetActive(false);
+        SoulManager.Instance.AddSoul(amount);
     }
     /// <summary>
     /// SoulStateのセッター

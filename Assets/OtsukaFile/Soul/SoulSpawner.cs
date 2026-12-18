@@ -1,4 +1,5 @@
 using System.Linq;
+using Yamamoto.Integration;
 using UnityEngine;
 
 public class SoulSpawner : MonoBehaviour
@@ -15,10 +16,69 @@ public class SoulSpawner : MonoBehaviour
     /// 吸収先
     /// </summary>
     Transform Absorption => _absorption;
+    private GameBalanceSettings _settings;
+    private int _used;
+
+    public void Configure(GameBalanceSettings settings, Transform target)
+    {
+        _settings = settings;
+        Initialize(target);
+        _soulPool ??= System.Array.Empty<GameObject>();
+        _used = _soulPool.Length;
+    }
+
+    public int InFlight
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < _used; i++)
+                if (_soulPool[i] != null && _soulPool[i].activeSelf) count++;
+            return count;
+        }
+    }
+
+    // 契約直前の表示専用。CollectPendingと同じ対象を読み、回収や得点通知は行わない。
+    public int PendingAmount
+    {
+        get
+        {
+            int total = 0;
+            for (int i = 0; i < _used; i++)
+            {
+                var obj = _soulPool[i];
+                if (obj != null && obj.activeSelf) total += obj.GetComponent<Soul>().Amount;
+            }
+            return total;
+        }
+    }
+
+    public void CollectPending()
+    {
+        for (int i = 0; i < _used; i++)
+        {
+            var obj = _soulPool[i];
+            if (obj != null && obj.activeSelf) obj.GetComponent<Soul>().Disabled();
+        }
+    }
+
+    // 総額が個数で割り切れない場合は、先頭の魂へ1ずつ配る。
+    public void SpawnReward(Vector2 point, int total, int count)
+    {
+        if (total <= 0 || count <= 0) return;
+        for (int i = 0; i < count; i++)
+            SpawnSoulObjectPool(point, total / count + (i < total % count ? 1 : 0));
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
     //↓ゲーム開始管理側から呼び出す
     public void GameStart()
     {
         Instance = this;
+        _used = _soulPool?.Length ?? 0;
         Initialize(_lantan);
     }
     private void Awake()
@@ -40,6 +100,11 @@ public class SoulSpawner : MonoBehaviour
     /// <param name="getSoulAmount">取得魂量</param>
     public void SpawnSoul(Vector2 spawnSoulPosition, int getSoulAmount)
     {
+        if (_settings != null)
+        {
+            SpawnSoulObjectPool(spawnSoulPosition, getSoulAmount);
+            return;
+        }
         //生成
         GameObject obj = Instantiate(_soul, spawnSoulPosition, Quaternion.identity);
         //魂のSoulMovementコンポーネントを取得し、位置を指定する
@@ -56,7 +121,13 @@ public class SoulSpawner : MonoBehaviour
     {
         // 同じフレームの複数撃破では、回収前に次の5個が必要になる。
         _soulPool ??= System.Array.Empty<GameObject>();
-        GameObject obj = _soulPool.FirstOrDefault(item => item != null && !item.activeSelf);
+        GameObject obj = null;
+        for (int i = 0; i < _used; i++)
+        {
+            if (_soulPool[i] == null || _soulPool[i].activeSelf) continue;
+            obj = _soulPool[i];
+            break;
+        }
         if (obj == null)
         {
             GameObject template = _soul != null ? _soul : _soulPool.FirstOrDefault(item => item != null);
@@ -66,8 +137,17 @@ public class SoulSpawner : MonoBehaviour
                 return;
             }
             obj = Instantiate(template, transform);
-            System.Array.Resize(ref _soulPool, _soulPool.Length + 1);
-            _soulPool[_soulPool.Length - 1] = obj;
+            if (_used == _soulPool.Length)
+                System.Array.Resize(ref _soulPool, Mathf.Max(16, _used * 2));
+            _soulPool[_used++] = obj;
+            if (_settings != null)
+            {
+                // 既存の白いSpriteを小さくして、弾やプレイヤーを隠さない。
+                obj.transform.localScale = Vector3.one * 0.115f;
+                var sprite = obj.GetComponent<SpriteRenderer>();
+                sprite.sortingOrder = 12;
+                sprite.color = new Color(0.54f, 1f, 0.93f, 0.88f);
+            }
         }
         // 複製元が吸収中でも、新しい魂は浮遊から始める。
         obj.GetComponent<Soul>()?.SetSoulState(Soul.SoulState.Floating);
@@ -76,7 +156,8 @@ public class SoulSpawner : MonoBehaviour
         //魂のSoulMovementコンポーネントを取得し、位置を指定する
         SoulMovement smm =  obj.GetComponent<SoulMovement>();
         smm.Initialize(_absorption);
-        smm.SetRandomFloating();
+        if (_settings != null) smm.Configure(_settings);
+        else smm.SetRandomFloating();
         //魂のSoulMovementコンポーネントを取得し、取得魂量を指定する
         obj.GetComponent<Soul>()?.Initialize(amount);
     }

@@ -12,6 +12,32 @@ public class SoulManager : MonoBehaviour
    [SerializeField, Header("現在魂（残弾数）")] int _currentSoul;
     [SerializeField, Header("ゲーム開始時の保持量"), Range(0, 9999)] int _initialSoul = 1000;
     private bool _ended;
+    private double _recovery;
+    public int Recovered { get; private set; }
+
+    // 所持数だけを回復し、撃破・宝箱の得点には加えない。Playing中だけ呼び出す。
+    public void Recover(float seconds, int limit, float period)
+    {
+        if (_ended || seconds <= 0 || period <= 0) return;
+        if (_currentSoul >= limit)
+        {
+            _recovery = 0;
+            return;
+        }
+        _recovery += seconds;
+        int amount = Mathf.Min(limit - _currentSoul, (int)((_recovery + 0.000001) / period));
+        if (amount <= 0) return;
+        _currentSoul += amount;
+        Recovered += amount;
+        _recovery = _currentSoul >= limit ? 0 : _recovery - amount * period;
+        OnSoulChanged?.Invoke(_currentSoul);
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     public int CurrentSoul => _currentSoul;
     /// <summary>
     /// スコア超過時の割引き倍率
@@ -55,7 +81,6 @@ public class SoulManager : MonoBehaviour
             //獲得時
             OnSoulAcquired?.Invoke(amount);
             OnSoulChanged?.Invoke(_currentSoul);
-            Debug.Log("現在魂" + CurrentSoul);
         }
         else
         {
@@ -90,7 +115,6 @@ public class SoulManager : MonoBehaviour
             AddSoul(-cost);
 
             OnSoulChanged?.Invoke(_currentSoul);
-            Debug.Log(CurrentSoul);
             return true;
         }
         else
@@ -109,7 +133,6 @@ public class SoulManager : MonoBehaviour
             AddSoul(-cost);
             MultiPilerSoul(remainingSoulRate);
             OnSoulChanged?.Invoke(_currentSoul);
-            Debug.Log(CurrentSoul);
             return true;
         }
         else
@@ -121,6 +144,8 @@ public class SoulManager : MonoBehaviour
     /// <param name="initialSoulAmount">保持魂初期値</param>
     public void Initialize(int initialSoulAmount = 1000)
     {
+        _recovery = 0;
+        Recovered = 0;
         _ended = false;
         _currentSoul = initialSoulAmount;
     }
