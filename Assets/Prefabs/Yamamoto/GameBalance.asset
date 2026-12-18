@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d48ca586fbac8b24e9cc95538d6f266e, type: 3}
+  m_Name: GameBalance
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Integration.GameBalanceSettings
+  difficulty: 1
+  size: 3
+  easy:
+    startSouls: 1500
+    quota: 750
+    enemyReward: 75
+    chestReward: 300
+    speed: 0.75
+    scoreRate: 0.5
+    lives: 3
+    maxLives: 3
+    interval: 120
+    contracts: 3
+  normal:
+    startSouls: 1000
+    quota: 1000
+    enemyReward: 50
+    chestReward: 200
+    speed: 1
+    scoreRate: 1
+    lives: 3
+    maxLives: 3
+    interval: 120
+    contracts: 3
+  hard:
+    startSouls: 750
+    quota: 1250
+    enemyReward: 40
+    chestReward: 150
+    speed: 1.25
+    scoreRate: 1.5
+    lives: 3
+    maxLives: 3
+    interval: 120
+    contracts: 3
+  carry: 0.8
+  respawn: 2
+  safeRadius: 3
+  enemyDrops: 5
+  chestDrops: 10
+  recoveryLimit: 10
+  recoveryPeriod: 1
+  floatSeconds: 0.3
+  initialSpeed: 2
+  acceleration: 30
+  maxSpeed: 20
+  height: 1.35
+  overrideSpeed: 0
+  comparisonSpeed: 1
+  scrollAcceleration: 0
+  scrollLimit: 2

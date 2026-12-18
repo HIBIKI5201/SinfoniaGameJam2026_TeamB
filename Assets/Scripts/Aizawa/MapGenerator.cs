@@ -62,8 +62,17 @@ public class MapGenerator : MonoBehaviour
         {PieceShape.End, new()},
     };
     
-    void Start()
+    private bool _registered;
+
+    public void SetHalfSize(int value) => _halfSize = Mathf.Clamp(value, 2, 4);
+
+    private void Start() => RegisterPieces();
+
+    // 本編から先にGenerateが呼ばれても、Startとの二重登録を防ぐ。
+    private void RegisterPieces()
     {
+        if (_registered) return;
+        _registered = true;
         foreach(var p in _piecePrefabs)
         {
             var mapPiece = p.GetComponent<MapPiece>();
@@ -76,6 +85,7 @@ public class MapGenerator : MonoBehaviour
     /// </summary>
     public void Generate()
     {
+        RegisterPieces();
         var size = _halfSize * 2 + 1;
         var grid = MazeGenerator.Generate(size);
         var mapGrid = new MapPiece[size, size];

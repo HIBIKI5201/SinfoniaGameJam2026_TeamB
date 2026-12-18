@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using Unity.AppUI.Core;
-using Unity.AppUI.UI;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 
@@ -30,11 +28,11 @@ public class EnemyMovement : MonoBehaviour
     private Rigidbody2D _rb;
     [SerializeField, Header("入ってなかったら入れる")] 
     private SpriteRenderer _spriteRenderer;
-    [SerializeField, Min(0f), Tooltip("プレイヤー専用の重力加速度（ユニット/秒²）")]
+    [SerializeField, Min(0f), Tooltip("敵の重力加速度（ユニット/秒²）")]
     private float _gravityAcceleration = 29.43f; 
     [SerializeField, Min(0f), Tooltip("足裏から地形の継ぎ目を確認する距離（ユニット）")]
     private float _seamDistance = 0.04f; 
-    [SerializeField, Tooltip("このレイヤー上のTilemapCollider2Dだけを地形にする")]
+    [SerializeField, Tooltip("このレイヤーのタイル地形（合成を含む）を床にする")]
     private LayerMask _groundLayers = 1;
     [SerializeField, Header("重力方向Enum")]
     private GravityDirectionName _gravityDirectionName;
@@ -42,9 +40,6 @@ public class EnemyMovement : MonoBehaviour
     private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(4);
     [SerializeField, Range(0f, 89f)]
     private float _maxSlopeAngle = 45f;
-
-    //あとでしっかりしろ
-
     /// <summary>The current gravity vector.</summary>
     private Vector2 _gravityCurrent;
     public Vector2 _gravityDirection = new Vector2(0, -1);
@@ -69,12 +64,25 @@ public class EnemyMovement : MonoBehaviour
     private void Awake()
     {
         SetGravity();
+        // 外寸を保ったまま親の移動用 BoxCollider2D の角だけを丸める。
+        _collider = GetComponent<BoxCollider2D>();
+        var box = _collider;
+        if (!box || box.isTrigger || box.edgeRadius != 0f) return;
+
+        // size はローカル寸法だが、edgeRadius は物理空間の長さ。
+        // 検証済みの半径を保ち、外側に増える分を各軸の縮尺で戻して引く。
+        Vector2 scale = new Vector2(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+        if (scale.x <= 0f || scale.y <= 0f) return;
+
+        Vector2 outer = Vector2.Scale(box.size, scale);
+        float radius = Mathf.Min(0.02f / scale.x, 0.45f * Mathf.Min(outer.x, outer.y));
+        box.size -= new Vector2(2f * radius / scale.x, 2f * radius / scale.y);
+        box.edgeRadius = radius;
     }
 
     void FixedUpdate()
     {
-        bool grounded = _isGround;
-        _grounded = grounded;
+        _grounded = _isGround;
         StateToMove();
     }
 
@@ -84,29 +92,32 @@ public class EnemyMovement : MonoBehaviour
     /// <returns></returns>
     public bool IsGroundedCheck()
     {
-        _collider = GetComponent<BoxCollider2D>();
         var filter = new ContactFilter2D { useTriggers = false };
-        ;
-        _collider.GetContacts(_contactPoints);
+        filter.SetLayerMask(_groundLayers);
+        _collider.GetContacts(filter, _contactPoints);
         float minDot = Mathf.Cos(_maxSlopeAngle * Mathf.Deg2Rad);
         foreach (var contact in _contactPoints)
         {
-            if (!(contact.collider is TilemapCollider2D)) continue;
+            if (!IsTerrain(contact.collider)) continue;
             if (Vector2.Dot(contact.normal, -_gravityCurrent) < minDot) continue;
             if (Vector2.Dot(_rb.linearVelocity, contact.normal) > 0.01f) continue;
             return true;
         }
-        if(_grounded || _contactPoints.Count <= 0) return false;
-        Vector2 size = _collider.size * (Vector2)transform.lossyScale;
+        // 継ぎ目の補助は接触中かつ上下に動いていない場合だけ使う。
+        if (_contactPoints.Count == 0 || Mathf.Abs(Vector2.Dot(_rb.linearVelocity, _gravityCurrent)) > 0.01f)
+            return false;
+
+        Vector2 size = Vector2.Scale(_collider.size, transform.lossyScale)
+            + Vector2.one * (2f * _collider.edgeRadius);
         Vector2 center = _rb.position + _gravityCurrent * (size.y * 0.25f);
         Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
         float distance = size.y * 0.25f - strip.y * 0.5f + _seamDistance;
-        Physics2D.BoxCast(center, strip, transform.rotation.z, _gravityCurrent,
+        Physics2D.BoxCast(center, strip, transform.eulerAngles.z, _gravityCurrent,
             filter, _hits, distance);
         foreach (RaycastHit2D hit in _hits)
         {
             // 開始時点で壁と重なると、法線にキャストの逆方向が返るため除く。
-            if (hit.distance > 0f && hit.collider is TilemapCollider2D &&
+            if (hit.distance > 0f && IsTerrain(hit.collider) &&
                 Vector2.Dot(hit.normal, -_gravityCurrent) >= minDot) return true;
         }
         return false;
@@ -156,30 +167,15 @@ public class EnemyMovement : MonoBehaviour
     /// </summary>
     public void HorizontalRayCastFlip()
     {
-        if (_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
+        bool vertical = _gravityDirectionName == GravityDirectionName.Down ||
+                        _gravityDirectionName == GravityDirectionName.Up;
+        Vector2 dir = vertical ? Vector2.right * _dirX : Vector2.up * _dirX;
+        RaycastHit2D hit = Physics2D.Raycast(transform.position, dir, 0.75f, ~_layer);
+        Debug.DrawLine(transform.position, hit.point, Color.blue);
+        // 従来の Stage と、タグのないタイル地形の両方に対応する。
+        if (hit.collider && (hit.collider.CompareTag("Stage") || IsTerrain(hit.collider)))
         {
-            Vector2 dir = new Vector2(_dirX, 0).normalized;
-            Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
-            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
-            Debug.DrawLine(ray.origin, hit.point, Color.blue);
-            if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
-            {
-                FlipX();
-            }
-        }
-        else
-        {
-            Vector2 dir = new Vector2(0, _dirX).normalized;
-            Ray2D ray = new Ray2D(transform.position, dir * 0.75f);
-            RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.75f, ~_layer);
-            Debug.DrawLine(ray.origin, hit.point, Color.blue);
-            if (hit.collider != null )
-            {
-                if( hit.collider.gameObject.CompareTag("Stage"))
-                {
-                    FlipX();
-                }
-            }
+            FlipX();
         }
     }
 
@@ -203,6 +199,9 @@ public class EnemyMovement : MonoBehaviour
         {
             //徘徊する
             UseManualGravity();
+            // 空中では足元のレイが両側とも外れ、毎フレーム反転してしまう。
+            // 着地までは慣性と重力に任せ、初回の巡回も足場ができてから始める。
+            if (!_isGround) return;
             RayCastFlip();
             HorizontalRayCastFlip();
             NomalMove();
@@ -292,6 +291,11 @@ public class EnemyMovement : MonoBehaviour
         _spriteRenderer.flipX = !_spriteRenderer.flipX;
     }
 
+    private static bool IsTerrain(Collider2D surface) =>
+        surface is TilemapCollider2D ||
+        surface is CompositeCollider2D &&
+        surface.TryGetComponent<TilemapCollider2D>(out _);
+
     /// <summary>
     /// ジャンプするメソッド
     /// </summary>
@@ -304,8 +308,8 @@ public class EnemyMovement : MonoBehaviour
     }
     public void UseManualGravity()
     {
-        Vector2 dir = Vector2.down;
-        if (!IsGroundedCheck())
+        _isGround = IsGroundedCheck();
+        if (!_isGround)
         {
             _rb.AddForce(GravityCurrent * (_gravityAcceleration * _rb.mass));
         }
@@ -316,6 +320,7 @@ public class EnemyMovement : MonoBehaviour
         if (_gravityDirectionName == GravityDirectionName.Down)
         {
             _gravityCurrent = GravityDirection;
+            transform.rotation = Quaternion.identity;
         }
         else if (_gravityDirectionName == GravityDirectionName.Up)
         {
@@ -336,26 +341,8 @@ public class EnemyMovement : MonoBehaviour
     public void SetGravityEnum(GravityDirectionName gravity)
     {
         _gravityDirectionName = gravity;
-    }
-    public void FloorAquiped()
-    {
-        float footDistance = transform.localScale.y / 2;
-        Vector2 progressDir = new Vector2();
-        if(_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
-        {
-            progressDir = new Vector2(_dirX, 0).normalized;
-        }
-        else
-        {
-            progressDir = new Vector2(0, _dirX).normalized;
-        }
-        Ray2D ray = new Ray2D(new Vector2(transform.position.x, transform.position.y - footDistance), progressDir * 0.2f);
-        RaycastHit2D hit = Physics2D.Raycast(ray.origin, ray.direction, 0.2f, ~_layer);
-        Debug.DrawLine(ray.origin, hit.point, Color.deepPink);
-        if (hit.collider != null && hit.collider.gameObject.CompareTag("Stage"))
-        {
-            FlipX();
-        }
+        // 親ピースの回転後に、ワールド姿勢と重力を同じ絶対方向へ揃える。
+        SetGravity();
     }
 
 }

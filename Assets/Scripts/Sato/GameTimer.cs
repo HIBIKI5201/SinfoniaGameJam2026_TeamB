@@ -6,7 +6,17 @@ using UnityEngine;
 public class GameTimer : MonoBehaviour
 {
     public const float TimeLimit = 360f;
-    private const float ContractInterval = 120f;
+    public float Interval { get; private set; } = 120f;
+    public int RequiredContracts { get; private set; } = 3;
+    public float Duration => Interval * RequiredContracts;
+    public float UntilNext => Mathf.Max(0, Interval * _nextContractNumber - ElapsedTimeSeconds);
+    private double _elapsed;
+
+    public void Configure(int seconds, int count)
+    {
+        Interval = Mathf.Max(1, seconds);
+        RequiredContracts = Mathf.Max(1, count);
+    }
 
     public float ElapsedTimeSeconds { get; private set; }
 
@@ -20,6 +30,7 @@ public class GameTimer : MonoBehaviour
 
     public void StartTimer()
     {
+        _elapsed = 0;
         ElapsedTimeSeconds = 0f;
         _isRunning = true;
         _hasReachedTimeLimit = false;
@@ -42,7 +53,9 @@ public class GameTimer : MonoBehaviour
     {
         if (!_isRunning || Time.timeScale == 0f || seconds <= 0f) return;
 
-        ElapsedTimeSeconds = Mathf.Min(TimeLimit, ElapsedTimeSeconds + seconds);
+        // 6分間の小さなフレーム誤差を積み重ねない。
+        _elapsed = Math.Min(Duration, _elapsed + seconds);
+        ElapsedTimeSeconds = (float)_elapsed;
         OnTimeChanged?.Invoke(ElapsedTimeSeconds);
     }
 
@@ -55,8 +68,8 @@ public class GameTimer : MonoBehaviour
     {
         if (!_isRunning || Time.timeScale == 0f) return;
 
-        while (_nextContractNumber <= 3 &&
-               ElapsedTimeSeconds >= ContractInterval * _nextContractNumber)
+        while (_nextContractNumber <= RequiredContracts &&
+               ElapsedTimeSeconds >= Interval * _nextContractNumber)
         {
             int number = _nextContractNumber++;
             OnContractTimeReached?.Invoke(number);
@@ -65,7 +78,7 @@ public class GameTimer : MonoBehaviour
         }
 
         if (!_hasReachedTimeLimit &&
-            ElapsedTimeSeconds >= TimeLimit)
+            ElapsedTimeSeconds >= Duration)
         {
             _hasReachedTimeLimit = true;
             _isRunning = false;

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Yamamoto.Player;
+using Yamamoto.Integration;
 using UnityEngine.SceneManagement;
 
 public enum GameState
@@ -11,6 +12,7 @@ public enum GameState
     GameOver
 }
 
+[DefaultExecutionOrder(500)]
 public class GameManager : MonoBehaviour
 {
     [SerializeField] private ScoreManager scoreManager;
@@ -20,6 +22,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameTimer gameTimer;
 
     private PlayerShooter shooter;
+    public Difficulty Difficulty { get; private set; } = Difficulty.Normal;
+    public void SetDifficulty(Difficulty difficulty) => Difficulty = difficulty;
 
     public GameState CurrentState { get; private set; }
 
@@ -57,23 +61,39 @@ public class GameManager : MonoBehaviour
 
     private void ResolveContracts(SoulManager souls)
     {
-        if (souls == soulManager) gameTimer.CheckTimeEvents();
+        if (souls != soulManager) return;
+        gameTimer.CheckTimeEvents();
+        if (_pending != DefeatReason.None) EndGame(false);
+    }
+
+    private DefeatReason _pending;
+
+    // 物理更新の被弾と最終契約が同フレームなら、射撃前の契約精算まで敗北を保留。
+    public void RequestDefeat(DefeatReason reason)
+    {
+        if (CurrentState != GameState.Playing || _pending != DefeatReason.None) return;
+        _pending = reason;
+    }
+
+    private void LateUpdate()
+    {
+        if (_pending != DefeatReason.None) EndGame(false);
     }
 
     private void HandleGameOver()
     {
-        EndGame(false);
+        RequestDefeat(DefeatReason.Life);
     }
 
     private void HandleTimeLimitReached()
     {
-        if (contractManager.CompletedContractCount >= 3)
+        if (contractManager.CompletedContractCount >= gameTimer.RequiredContracts)
         {
             EndGame(true);
         }
         else
         {
-            EndGame(false);
+            RequestDefeat(DefeatReason.Contract);
         }
     }
 
@@ -96,15 +116,21 @@ public class GameManager : MonoBehaviour
         if (shooter != null) shooter.EndPlay();
 
         // リザルト画面に渡すデータ
+        ResultData.Reason = isClear ? DefeatReason.None :
+            (_pending == DefeatReason.None ? DefeatReason.Life : _pending);
+        ResultData.Shortage = isClear ? 0 : contractManager.Shortage;
         ResultData.IsClear = isClear;
 
         ResultData.RemainingTime =
-            Mathf.Max(0f, GameTimer.TimeLimit - gameTimer.ElapsedTimeSeconds);
+            Mathf.Max(0f, gameTimer.Duration - gameTimer.ElapsedTimeSeconds);
 
         ResultData.RemainingLife = lifeManager.RemainingLives;
 
         ResultData.ContractSuccessCount = contractManager.CompletedContractCount;
         ResultData.TotalScore = scoreManager.TotalScore;
+        ResultData.Difficulty = Difficulty;
+        ResultData.ElapsedTime = gameTimer.ElapsedTimeSeconds;
+        ResultData.RequiredContracts = gameTimer.RequiredContracts;
 
         ChangeState(isClear ? GameState.Clear : GameState.GameOver);
 

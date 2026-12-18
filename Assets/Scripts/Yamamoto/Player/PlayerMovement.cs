@@ -462,22 +462,21 @@ namespace Yamamoto.Player
                 return true;
             }
 
-            // 猶予タイマーで接地を偽装しない。近接した床面の検出が必須。
-            if (_seamDistance <= 0f || (!_hadSupport && (!improved || _recent < 0f)))
-            {
-                return false;
-            }
+            if (_seamDistance <= 0f || (!improved && !_hadSupport)) return false;
 
-            if (improved && (_recoil || _gravity.IsRotating ||
-                _knockback != Vector2.zero || Vector2.Dot(_body.linearVelocity, up) > 3f))
-            {
-                return false;
-            }
+            // 着地の再判定はジャンプ中のフラグや直近の接地履歴に依存させない。
+            // 歩行時の継ぎ目は補助する。落下中は実接触を待ち、着地前にジャンプを消費しない。
+            bool following = _hadSupport || (_recent > 0f && !_airborneJump);
+            float distanceBelowFeet = following ? _seamDistance :
+                Mathf.Min(_seamDistance, Physics2D.defaultContactOffset);
+            float upwardSpeed = Vector2.Dot(_body.linearVelocity, up);
+            if (improved && (_recoil || _gravity.IsRotating || _knockback != Vector2.zero ||
+                (following ? upwardSpeed > 3f : Mathf.Abs(upwardSpeed) > 0.01f))) return false;
 
             Vector2 size = Vector2.Scale(_outerSize, transform.lossyScale);
             Vector2 center = _body.position - up * (size.y * 0.25f);
             Vector2 strip = new Vector2(size.x * 0.9f, 0.02f);
-            float distance = size.y * 0.25f - strip.y * 0.5f + _seamDistance;
+            float distance = size.y * 0.25f - strip.y * 0.5f + distanceBelowFeet;
             Physics2D.BoxCast(center, strip, axes.RotationAngle, -up, filter, _hits, distance);
 
             if (SupportedHit(up, minDot))
@@ -495,7 +494,7 @@ namespace Yamamoto.Player
             for (int n = -1; n <= 1; n++)
             {
                 Vector2 point = foot + axes.RightDirection * (size.x * 0.43f * n);
-                Physics2D.Raycast(point, -up, filter, _hits, 0.08f + _seamDistance);
+                Physics2D.Raycast(point, -up, filter, _hits, 0.08f + distanceBelowFeet);
                 if (SupportedHit(up, minDot)) return true;
             }
 
