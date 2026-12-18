@@ -15,9 +15,6 @@ public class EnemyMovement : MonoBehaviour
         [InspectorName("左")]
         Left
     }
-    /// <summary>EnemyStateがPlayerChaseのときに追跡する位置 </summary>
-    [SerializeField, Header("追跡位置")]
-    private Transform _chasePosition;
     /// <summary> あたってほしくないレイヤー</summary>
     [SerializeField, Header("あたってほしくないレイヤー")]
     private LayerMask _layer;
@@ -55,8 +52,6 @@ public class EnemyMovement : MonoBehaviour
     public bool _isGround;
     public bool _grounded;
     private BoxCollider2D _collider;
-
-    public Transform ChasePosition => _chasePosition;
 
     /// <summary>SpriteRendererのFlipXがtrueなら-1、falseなら1の数を返す値。
     ///レイキャストの線の方向に使う</summary>
@@ -124,15 +119,6 @@ public class EnemyMovement : MonoBehaviour
     }
 
     /// <summary>
-    /// 目的地設定
-    /// </summary>
-    /// <param name="chasePosition">設定したい目的地</param>
-    public void SetChasePosition(Transform chasePosition)
-    {
-        _chasePosition = chasePosition;
-    }
-
-    /// <summary>
     ///敵の眼下にレイキャストを飛ばして落とし穴があったら反転する
     /// </summary>
     public void RayCastFlip()
@@ -188,12 +174,6 @@ public class EnemyMovement : MonoBehaviour
         {
             //何もしない
             UseManualGravity();
-        }
-        else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.PlayerChase)
-        {
-            //目的地に向かって移動する
-            UseManualGravity();
-            ChaseMove();
         }
         else if (_enemyData.CurrentEnemyState == EnemyData.EnemyState.Move)
         {
@@ -255,30 +235,6 @@ public class EnemyMovement : MonoBehaviour
             else
             {
                 _rb.linearVelocityY = -_enemyData.CurrentSpeed;
-            }
-        }
-        
-    }
-
-    /// <summary>
-    ///　_chasePositionに向かってx座標で向かう
-    /// </summary>
-    public void ChaseMove()
-    {
-        if(_chasePosition != null)
-        {
-            float distance = Vector2.Distance(_chasePosition.position, transform.position);
-            if (_gravityDirectionName == GravityDirectionName.Down || _gravityDirectionName == GravityDirectionName.Up)
-            {
-                float sigh = Mathf.Sign(_chasePosition.position.x - transform.position.x);
-                _spriteRenderer.flipX = sigh < 0;
-                _rb.linearVelocityX = _enemyData.CurrentSpeed * sigh;
-            }
-            else if (_gravityDirectionName == GravityDirectionName.Right || _gravityDirectionName == GravityDirectionName.Left)
-            {
-                float sigh = Mathf.Sign(_chasePosition.position.y - transform.position.y);
-                _spriteRenderer.flipX = sigh < 0;
-                _rb.linearVelocityY = _enemyData.CurrentSpeed * sigh;
             }
         }
     }

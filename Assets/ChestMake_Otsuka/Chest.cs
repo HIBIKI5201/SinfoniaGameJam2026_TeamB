@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using Yamamoto.Player;
 
 public class Chest : MonoBehaviour
 {
@@ -47,7 +48,7 @@ public class Chest : MonoBehaviour
     //以下テスト
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("Player"))
+        if (collision.CompareTag("Player") && collision.GetComponent<PlayerMovement>().IsGrounded)
         {
             //ここでコンボを参照する必要がある。
             //例：float combo = collision.GetComponent<Player>().Combo;
