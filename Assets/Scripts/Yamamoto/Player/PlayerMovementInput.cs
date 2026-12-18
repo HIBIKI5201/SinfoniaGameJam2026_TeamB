@@ -27,12 +27,12 @@ namespace Yamamoto.Player
 
         private void LateUpdate()
         {
-            if (Time.timeScale == 0f)
+            if (_eye != null ? !_eye.CanOperate : Time.timeScale == 0f)
             {
                 _input.TrackPause();
                 return;
             }
-            if (_movement.IsMovementLocked || !_movement.isActiveAndEnabled || !_observer.isActiveAndEnabled ||
+            if (!_movement.isActiveAndEnabled || !_observer.isActiveAndEnabled ||
                 (_shooter != null && _shooter.Ended))
             {
                 _movement.SetHorizontalInput(0f);
@@ -48,19 +48,28 @@ namespace Yamamoto.Player
             if (active || commands.ToggleEye)
             {
                 _movement.SetHorizontalInput(0f);
-                if (commands.ToggleEye) _eye.TryToggleDivineEye();
+                if (!active) _eye.TrySet(true);
+                _eye.ReserveTurn(commands.QuarterTurns);
                 if (_eye.IsDivineEyeActive && commands.ScreenDirection != Vector2.zero)
                     _eye.TrySelectMoveDirection(commands.ScreenDirection);
+                if (active && commands.ToggleEye) _eye.TrySet(false);
                 return;
             }
+            if (_movement.IsMovementLocked)
+            {
+                if (commands.BootsPressed) _movement.TryJump();
+                _input.RequireRelease();
+                return;
+            }
+            if (commands.QuarterTurns != 0 && _eye != null)
+                _eye.TryStartTurn(commands.QuarterTurns);
+
             _movement.SetHorizontalInput(commands.Horizontal);
             bool buffered = _movement.TakeBufferedJump();
             bool jumped = buffered || (commands.BootsPressed && _movement.RequestJump());
             // 先行入力を聖靴で打ち消さない。着地時も長押し中なら通常の発射待ちへ。
             if (_movement.WaitingForFloor || buffered)
                 commands = commands.WithBootsPress(buffered && commands.BootsHeld);
-            if (commands.QuarterTurns != 0 && !_movement.IsMovementLocked)
-                _gravity.TryRotateGravity(commands.QuarterTurns);
             if (_shooter != null && _shooter.isActiveAndEnabled)
                 _shooter.Submit(commands, grounded, jumped);
         }

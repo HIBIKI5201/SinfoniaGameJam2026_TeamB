@@ -36,6 +36,14 @@ namespace Yamamoto.Player
         [Range(0, 2), Tooltip("進路変更が回復した瞬間の光の増幅量")] public float readyBoost = 0.8f;
         [Min(0), Tooltip("回復の光が収まるまでの秒数")] public float readySeconds = 0.38f;
 
+        [Header("重力変更の光輪（1080p基準）")]
+        public Color gravityColor = new Color32(168, 85, 247, 255);
+        [Min(1)] public float gravityRadius = 60;
+        [Min(0)] public float gravityWidth = 2;
+        [Range(0, 1)] public float gravityOpacity = 0.9f;
+        [Range(0, 2)] public float gravityBoost = 0.8f;
+        [Min(0)] public float gravityFlashSeconds = 0.38f;
+
         [Header("プレイヤー周囲の光粒（ワールド単位）")]
         public Color first = Color.white;
         public Color second = new Color(1f, 0.91f, 0.55f);

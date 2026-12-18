@@ -52,8 +52,8 @@ namespace Yamamoto.Player
             Frame = _area.Snapshot;
             PlayerCenter = _player.bounds.center;
             Distances = Frame.Current.Margins(PlayerCenter);
-            IsInside = Frame.Contains(PlayerCenter);
-            DangerAfterTurn = Frame.Turning && !Frame.Target.ContainsPoint(PlayerCenter);
+            IsInside = Frame.Current.Overlaps(_player) || (Frame.Turning && Frame.Previous.Overlaps(_player));
+            DangerAfterTurn = Frame.Turning && !Frame.Target.Overlaps(_player);
             if (Notified) return;
             if (IsInside) { _outside = 0f; return; }
             _outside += Time.deltaTime;

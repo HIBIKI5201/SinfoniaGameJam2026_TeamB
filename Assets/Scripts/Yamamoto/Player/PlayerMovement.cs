@@ -15,7 +15,7 @@ namespace Yamamoto.Player
         /// <summary>現在の上方向に体を支えている地形があるか。</summary>
         public bool IsGrounded => isActiveAndEnabled && !_turnPending && !_jumpStarted && HasSupport(Axes);
 
-        /// <summary>通常移動とジャンプを受け付けない間はtrue。</summary>
+        /// <summary>通常移動を制限する。被弾中の正当なジャンプは許可する。</summary>
         public bool IsMovementLocked { get; private set; }
 
         /// <summary>現在の移動要求。左が-1、右が+1、無入力は0。</summary>
@@ -25,6 +25,7 @@ namespace Yamamoto.Player
         /// <param name="locked">trueで操作を停止する。重力や外力は止めない。</param>
         public void SetMovementLocked(bool locked)
         {
+            _damageLock = false;
             IsMovementLocked = locked;
             if (locked)
             {
@@ -50,7 +51,19 @@ namespace Yamamoto.Player
         public float LastStepHeight { get; private set; }
         public bool Recoiling => _recoil;
 
-        private bool AcceptsJump => isActiveAndEnabled && !IsMovementLocked && Time.timeScale > 0f &&
+        private bool _damageLock;
+
+        internal void LockForDamage()
+        {
+            // 有効だった離地猶予だけを保存。空中で被弾しても権利は増やさない。
+            float remaining = IsGrounded ? _coyoteSeconds : CoyoteRemaining;
+            SetMovementLocked(true);
+            _damageLock = true;
+            _coyote = remaining;
+            ResetHover();
+        }
+
+        private bool AcceptsJump => isActiveAndEnabled && (!IsMovementLocked || _damageLock) && Time.timeScale > 0f &&
             !_gravity.IsRotating && !_gravity.IsDivineEyeActive && !_turnPending &&
             (_shooter == null || !_shooter.Ended);
 
@@ -106,8 +119,10 @@ namespace Yamamoto.Player
         private void Jump()
         {
             // 猶予ジャンプでは落下速度や聖靴の上昇速度を重ねない。横方向の慣性は維持。
-            if (!IsGrounded)
+            ResetHover();
+            if (!IsGrounded || _damageLock)
             {
+                if (_damageLock) _knockback = Axes.RightDirection * Vector2.Dot(Axes.RightDirection, _knockback);
                 Vector2 up = Axes.UpDirection;
                 _body.linearVelocity -= up * Vector2.Dot(_body.linearVelocity, up);
             }
@@ -129,12 +144,14 @@ namespace Yamamoto.Player
 
         private void OnTurn(int direction)
         {
+            _hoverLeft = 0f;
             ClearJumpInput();
             _turnPending = true;
         }
 
         private void ResetMotionState()
         {
+            ResetHover();
             ClearJumpInput();
             _recoil = _airborneJump = _jumpStarted = false;
             // 再配置直後には直前の床の接触点が1ステップ残ることがある。
@@ -164,6 +181,7 @@ namespace Yamamoto.Player
                 _coyote = _coyoteSeconds;
             }
             _body.linearVelocity = velocity + up * (target - speed);
+            _hoverLeft = 0f;
             _recoil = target > 0f;
             return true;
         }
@@ -287,9 +305,8 @@ namespace Yamamoto.Player
 
         internal void StartDamageImpulse(Vector2 velocity, float decay)
         {
-            ResetKnockback();
-            _body.linearVelocity = Vector2.zero;
-            ApplyKnockback(velocity);
+            _knockback = velocity;
+            _body.linearVelocity = velocity;
             _damageDecay = Mathf.Max(1f, decay);
             _damageImpulse = true;
         }
@@ -319,9 +336,31 @@ namespace Yamamoto.Player
             _knockback.y = Mathf.Clamp(_knockback.y, Mathf.Min(actual.y, 0f), Mathf.Max(actual.y, 0f));
         }
 
+        [Header("聖靴連射終了時の滞空補助")]
+        [SerializeField] private bool _hoverEnabled = true;
+        [SerializeField, Min(0)] private float _hoverSeconds = 0.2f;
+        [SerializeField, Range(0, 1)] private float _hoverGravity = 0.4f;
+        private float _hoverLeft;
+        private bool _hoverUsed;
+
+        private void ResetHover()
+        {
+            _hoverLeft = 0f;
+            _hoverUsed = false;
+        }
+
+        // 同じ滞空中に押し直しても補助を重ねない。
+        internal void EndHover()
+        {
+            if (!_hoverEnabled || _hoverUsed || !AcceptsJump || IsGrounded) return;
+            _hoverUsed = true;
+            _hoverLeft = _hoverSeconds;
+        }
+
         internal void BeginEye()
         {
             HorizontalInput = 0f;
+            _hoverLeft = 0f;
             ClearJumpInput();
             LimitKnockback();
             _body.linearVelocity = _knockback;
@@ -367,7 +406,11 @@ namespace Yamamoto.Player
                 grounded = false;
             }
             bool free = AcceptsJump;
-            if (grounded) _airborneJump = false;
+            if (grounded)
+            {
+                ResetHover();
+                _airborneJump = false;
+            }
             if (grounded || Vector2.Dot(_body.linearVelocity, Axes.UpDirection) < -0.8f) _recoil = false;
 
             if (!free) ClearJumpInput();
@@ -419,6 +462,11 @@ namespace Yamamoto.Player
                 LimitKnockback();
             }
             float multiplier = _eye != null && _eye.IsDivineEyeActive ? EyeGravityMultiplier : 1f;
+            if (_hoverLeft > 0f && _hoverEnabled && _hoverSeconds > 0f)
+            {
+                multiplier *= Mathf.Lerp(1f, _hoverGravity, _hoverLeft / _hoverSeconds);
+                _hoverLeft = Mathf.Max(0f, _hoverLeft - dt);
+            }
             _body.AddForce(Axes.GravityDirection * (_gravityAcceleration * _body.mass * multiplier));
             bool walking = free && HorizontalInput != 0f && !_airborneJump;
             bool improved = _mode == TerrainMode.Improved;

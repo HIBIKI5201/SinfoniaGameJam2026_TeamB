@@ -6,6 +6,7 @@ namespace Yamamoto.Player
     internal sealed class CanteraAura
     {
         private readonly CanteraIndicatorSettings _tuning;
+        private readonly bool _gravity;
         private readonly ParticleSystem _system;
         private readonly ParticleSystem.Particle[] _points = new ParticleSystem.Particle[96];
         private float _age, _flash, _visibility;
@@ -15,10 +16,11 @@ namespace Yamamoto.Player
         public float RingOpacity { get; private set; }
         public float Pulse { get; private set; }
 
-        public CanteraAura(Transform camera, CanteraIndicatorSettings settings)
+        public CanteraAura(Transform camera, CanteraIndicatorSettings settings, bool gravity = false)
         {
             _tuning = settings;
-            _system = new GameObject("Cantera | Aura").AddComponent<ParticleSystem>();
+            _gravity = gravity;
+            _system = new GameObject(gravity ? "Gravity | Aura" : "Cantera | Aura").AddComponent<ParticleSystem>();
             _system.transform.SetParent(camera, false);
             _system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = _system.main;
@@ -57,14 +59,15 @@ namespace Yamamoto.Player
                 _wasReady = ready;
                 _visibility = OptionVisibility = ready ? 1 : 0;
             }
-            if (ready && !_wasReady) _flash = _tuning.readySeconds;
+            float seconds = _gravity ? _tuning.gravityFlashSeconds : _tuning.readySeconds;
+            if (ready && !_wasReady) _flash = seconds;
             if (!ready) _flash = 0;
             _wasReady = ready;
 
             _visibility = Fade(_visibility, ready, ready ? _tuning.appearSeconds : _tuning.vanishSeconds, dt);
             OptionVisibility = Fade(OptionVisibility, ready,
                 ready ? _tuning.optionInSeconds : _tuning.optionOutSeconds, dt);
-            Pulse = _tuning.readyBoost * _flash / Mathf.Max(0.001f, _tuning.readySeconds);
+            Pulse = (_gravity ? _tuning.gravityBoost : _tuning.readyBoost) * _flash / Mathf.Max(0.001f, seconds);
             _flash = Mathf.Max(0, _flash - dt);
             if (_visibility <= 0)
             {
@@ -77,7 +80,9 @@ namespace Yamamoto.Player
             _system.transform.position = center;
             float cycle = Mathf.PI * 2 * _age / Mathf.Max(0.1f, _tuning.breatheSeconds);
             float breath = 1 - _tuning.breatheStrength * (0.5f + 0.5f * Mathf.Cos(cycle));
-            RingOpacity = _visibility * _tuning.auraOpacity * breath;
+            RingOpacity = _visibility * (_gravity ? _tuning.gravityOpacity : _tuning.auraOpacity) * breath;
+            float baseRadius = _gravity ? _tuning.gravityRadius : _tuning.auraRadius;
+            Color color = _gravity ? _tuning.gravityColor : _tuning.auraColor;
             int count = Mathf.Clamp(_tuning.auraCount, 1, _points.Length);
             float spin = _age * _tuning.spinSpeed;
             for (int i = 0; i < count; i++)
@@ -86,8 +91,8 @@ namespace Yamamoto.Player
                 float drift = _age * _tuning.moteSpeed * (i % 4 == 0 ? -1f : 1f);
                 float angle = Mathf.Deg2Rad * (360f * i / count + spin + drift);
                 float shimmer = 0.5f + 0.5f * Mathf.Sin(2 * cycle + i * 2.4f);
-                float radius = _tuning.auraRadius + 3.5f * Mathf.Sin(i * 4.1f + cycle);
-                Color tint = Color.Lerp(_tuning.auraColor, Color.white, shimmer * 0.9f);
+                float radius = baseRadius + 3.5f * Mathf.Sin(i * 4.1f + cycle);
+                Color tint = Color.Lerp(color, Color.white, shimmer * 0.9f);
                 tint.a = Mathf.Clamp01(RingOpacity * (0.74f + 0.6f * shimmer + Pulse));
                 _points[i].position = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius * pixel);
                 _points[i].startSize = _tuning.moteSize * pixel * (0.58f + 0.59f * shimmer + Pulse * 0.55f);

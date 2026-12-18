@@ -11,7 +11,7 @@ namespace Yamamoto.Player
         [Min(0)] public float jumpDelay = 0.2f;
         [Min(0.01f)] public float speed = 15f;
         [Min(0.02f)] public float lifetime = 2f;
-        [Range(0, 90), Tooltip("重力方向から左右それぞれの最大角度。15で合計30度")] public float spreadDegrees = 15f;
+        [Range(0, 90), Tooltip("重力方向から左右それぞれの最大角度。15で合計30度")] public float spreadDegrees = 5f;
         [Min(0)] public float firstImpulse = 5.4f;
         [Min(0)] public float repeatImpulse = 8f;
         [Min(0)] public float minimumUp = 5.4f;

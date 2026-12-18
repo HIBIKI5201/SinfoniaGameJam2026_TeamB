@@ -5,8 +5,7 @@ public class EnemyData : MonoBehaviour
     public enum EnemyState
     {
         DisActive,
-        Move,
-        PlayerChase
+        Move
     }
     /// <summary>敵の現在Hp </summary>
     [SerializeField, Header("現在HP")] 

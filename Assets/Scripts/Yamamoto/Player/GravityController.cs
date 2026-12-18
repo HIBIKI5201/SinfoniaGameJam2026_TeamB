@@ -22,7 +22,7 @@ namespace Yamamoto.Player
         public Vector2 RightDirection => Axes.RightDirection;
         /// <summary>回転または安全な復帰処理の途中ならtrue。</summary>
         public bool IsRotating { get; private set; }
-        /// <summary>現在の90度区間の進捗。完了で1、初期状態・取り消しで0。</summary>
+        /// <summary>予約した全回転の進捗。完了で1、初期状態・取り消しで0。</summary>
         public float Progress { get; private set; }
         /// <summary>前回の要求または進行結果。</summary>
         public TurnResult LastResult { get; private set; }
@@ -38,13 +38,14 @@ namespace Yamamoto.Player
 
         // 事前検査を通った回転につき1回。途中で経路が塞がった場合は0で演出を止める。
         internal event Action<int> TurnStarted;
+        internal event Action<bool> TurnFinished;
 
-        /// <summary>現在の中心で90度回転できるか事前検査し、成功時だけ開始する。</summary>
-        /// <param name="quarterTurns">反時計回りは+1、時計回りは-1。</param>
+        /// <summary>現在の中心で指定角度の回転できるか事前検査し、成功時だけ開始する。</summary>
+        /// <param name="quarterTurns">90度単位で反時計回りが正、時計回りが負。最大3単位。</param>
         /// <returns>開始時はtrue。拒否した要求は持ち越さない。</returns>
         public bool TryRotateGravity(int quarterTurns)
         {
-            if (!isActiveAndEnabled || (quarterTurns != 1 && quarterTurns != -1))
+            if (!isActiveAndEnabled || quarterTurns == 0 || quarterTurns < -3 || quarterTurns > 3)
                 return Reject(TurnResult.Invalid);
             if (IsRotating || (_movement != null && _movement.IsMovementLocked)) return Reject(TurnResult.Busy);
             if (IsDivineEyeActive) return Reject(TurnResult.EyeActive);
@@ -57,12 +58,12 @@ namespace Yamamoto.Player
 
             _step = quarterTurns;
             _elapsed = 0f;
-            _duration = Mathf.Max(Time.fixedDeltaTime, _rotationSeconds);
+            _duration = Mathf.Max(Time.fixedDeltaTime, Mathf.Abs(quarterTurns) * _rotationSeconds);
             Progress = 0f;
             _returning = false;
             IsRotating = true;
             LastResult = TurnResult.Turning;
-            TurnStarted?.Invoke(quarterTurns);
+            TurnStarted?.Invoke(Math.Sign(quarterTurns));
             return true;
         }
 
@@ -146,6 +147,7 @@ namespace Yamamoto.Player
                 LastResult = TurnResult.Completed;
             }
             SetPose(position, angle, direction);
+            if (!IsRotating) TurnFinished?.Invoke(true);
         }
 
         private void CancelTurn(float current)
@@ -165,6 +167,7 @@ namespace Yamamoto.Player
             _returning = false;
             LastResult = TurnResult.Blocked;
             SetPose(position, _from, Cardinal(_quarter));
+            TurnFinished?.Invoke(false);
         }
 
         private void SetPose(Vector2 position, float angle, Vector2 direction)

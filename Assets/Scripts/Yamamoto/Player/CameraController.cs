@@ -57,7 +57,7 @@ namespace Yamamoto.Player
         public void SetDivineEyeZoom(bool isZoomedOut)
         {
             var settings = _eye != null ? _eye.Settings : null;
-            float maximum = settings != null ? settings.zoomFactor : 2f;
+            float maximum = settings != null ? settings.zoomFactor : 3f;
             float seconds = settings == null ? 0f : isZoomedOut ? settings.zoomOutSeconds : settings.zoomInSeconds;
             _fromZoom = _zoom;
             _toZoom = isZoomedOut ? maximum : 1f;
@@ -107,9 +107,9 @@ namespace Yamamoto.Player
         private void LateUpdate()
         {
             FitViewport();
-            if (IsZooming && Time.timeScale > 0f)
+            if (IsZooming && (_eye != null ? _eye.CanOperate : Time.timeScale > 0f))
             {
-                _elapsed = Mathf.Min(_duration, _elapsed + Time.deltaTime);
+                _elapsed = Mathf.Min(_duration, _elapsed + Time.unscaledDeltaTime);
                 if (_elapsed + 0.00001f >= _duration) _elapsed = _duration;
                 _zoom = IsZooming ? Mathf.SmoothStep(_fromZoom, _toZoom, _elapsed / _duration) : _toZoom;
             }

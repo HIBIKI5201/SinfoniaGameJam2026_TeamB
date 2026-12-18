@@ -21,11 +21,8 @@ public class CountdownManager : MonoBehaviour
     {
         countdownText.gameObject.SetActive(true);
 
-        for (int i = 3; i >= 1; i--)
-        {
-            countdownText.text = i.ToString();
-            yield return new WaitForSeconds(1f);
-        }
+        countdownText.text = "Ready?";
+        yield return new WaitForSeconds(1f);
 
         countdownText.text = "GO!";
         gameManager.StartGame();

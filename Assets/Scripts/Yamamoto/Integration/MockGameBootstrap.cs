@@ -74,11 +74,11 @@ namespace Yamamoto.Integration
             }
 
             _player = players[0];
-            // 入力ロックだけでは落下が続くため、GOまでは物理計算にも参加させない。
-            _player.GetComponent<Rigidbody2D>().simulated = false;
+            // 敵と宝箱はMapPopulation、操作と被弾は進行側で停止。物理は着地のため動かす。
             var gravity = _player.GetComponent<GravityController>();
+            Vector2 center = station.GetComponentInParent<MapPiece>().transform.position;
             Vector2 spawn = _player.transform.position;
-            _lamp.Initialize(spawn + Vector2.up * _settings.height, ChooseDirection(station.GetComponentInParent<MapPiece>()));
+            _lamp.Initialize(center, Vector2.right);
             _lamp.SetMoveSpeed(_settings.StartSpeed);
             _camera.Bind(_lamp, gravity);
             _population = new MapPopulation(_map, spawn, _settings);
@@ -94,17 +94,6 @@ namespace Yamamoto.Integration
 #endif
             Ready = true;
             _countdown.Begin();
-        }
-
-        private static Vector2 ChooseDirection(MapPiece center)
-        {
-            var exits = center.Connections.All;
-            var candidates = new System.Collections.Generic.List<Vector2>(4);
-            Vector2[] directions = { Vector2.up, Vector2.right, Vector2.down, Vector2.left };
-            for (int i = 0; i < 4; i++)
-                if (exits[i] != PieceConnection.None)
-                    candidates.Add(directions[(i + (int)center.Direction) % 4]);
-            return candidates.Count == 0 ? Vector2.right : candidates[Random.Range(0, candidates.Count)];
         }
 
         private bool _failed;
