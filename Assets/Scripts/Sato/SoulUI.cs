@@ -1,23 +1,33 @@
 using TMPro;
+using Yamamoto.Player;
 using UnityEngine;
 
 public class SoulUI : MonoBehaviour
 {
     [SerializeField] private SoulManager soulManager;
     [SerializeField] private TMP_Text soulText;
-
     [SerializeField] private ContractManager contractManager;
+    [SerializeField] private LifeUI lifeUI;
 
-    private void Update()
+    public void Bind(DivineEyeController eye, PlayerLastStand boost)
     {
-        if (soulManager == null || soulText == null || contractManager == null) return;
+        if (lifeUI) lifeUI.Bind(boost);
+        Refresh(soulManager.CurrentSoul);
+    }
 
-        int required = contractManager.ContractCost;
-        int currentSoul = soulManager.CurrentSoul;
-        int remainingSoul = Mathf.Max(0, required - currentSoul);
+    private void Start()
+    {
+        soulManager.OnSoulChanged += Refresh;
+        Refresh(soulManager.CurrentSoul);
+    }
 
-        soulText.text =
-            $"SOUL: {currentSoul} / {required}\n" +
-            $"契約まであと：{remainingSoul}";
+    private void OnDestroy()
+    {
+        if (soulManager) soulManager.OnSoulChanged -= Refresh;
+    }
+
+    private void Refresh(int current)
+    {
+        soulText.text = $"所持ソウル　{current:#,0}\nソウルノルマ　{contractManager.ContractCost:#,0}";
     }
 }

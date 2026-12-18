@@ -9,6 +9,14 @@ public class Chest : MonoBehaviour
     public float ChestSoulAmount => _chestSoulAmount;
     public int ChestSoulCount => _chestSoulCount;
     bool _isOpened = false;
+    private int _totalReward = -1;
+    public void ConfigureReward(int total, int count)
+    {
+        _totalReward = Mathf.Max(0, total);
+        _chestSoulCount = Mathf.Max(1, count);
+        _chestSoulAmount = _totalReward / (float)_chestSoulCount;
+    }
+
     public bool IsOpened => _isOpened;
     /// <summary>
     /// 宝箱を開ける処理
@@ -20,7 +28,13 @@ public class Chest : MonoBehaviour
             _isOpened = true;
             Debug.Log($"宝箱を開けた！獲得魂量：{ReturnSoulAmount(combo)}魂個数：{_chestSoulCount}");
             _openEvent?.Invoke();
-            SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), _chestSoulCount);
+            if (SoulSpawner.Instance == null) return;
+            if (_totalReward >= 0)
+            {
+                SoulSpawner.Instance.SpawnReward(transform.position, Mathf.FloorToInt(_totalReward * combo), _chestSoulCount);
+                if (TryGetComponent<SpriteRenderer>(out var sprite)) sprite.color *= new Color(0.45f, 0.45f, 0.45f);
+            }
+            else SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), _chestSoulCount);
         }
     }
     /// <summary>

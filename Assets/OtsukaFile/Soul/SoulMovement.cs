@@ -1,6 +1,5 @@
-using Unity.VisualScripting;
 using UnityEngine;
-using UnityEngine.Rendering;
+using Yamamoto.Integration;
 
 public class SoulMovement : MonoBehaviour
 {
@@ -20,8 +19,17 @@ public class SoulMovement : MonoBehaviour
     public float Speed => _speed;
     public Transform Absorption => _absorption;
     public Vector2 RandomFloating => _randomFloating;
-    private void OnEnable()
+    private GameBalanceSettings _settings;
+    private float _elapsed, _velocity;
+    private Vector2 _origin;
+
+    public void Configure(GameBalanceSettings settings)
     {
+        _settings = settings;
+        _velocity = settings.initialSpeed;
+        _elapsed = 0f;
+        _origin = transform.position;
+        _randomFloating = _origin + Random.insideUnitCircle * 0.85f;
     }
 
     private void Update()
@@ -43,6 +51,27 @@ public class SoulMovement : MonoBehaviour
     /// </summary>
     public void SoulChase()
     {
+        if (_absorption == null || Time.deltaTime <= 0) return;
+        if (_settings != null)
+        {
+            // 飛散後に短く漂い、毎フレーム移動中のカンテラを追う。
+            _elapsed += Time.deltaTime;
+            if (_elapsed < _settings.floatSeconds)
+            {
+                float t = _elapsed / _settings.floatSeconds;
+                transform.position = Vector2.Lerp(_origin, _randomFloating, Mathf.SmoothStep(0f, 1f, t * 1.6f))
+                    + Vector2.up * (0.04f * Mathf.Sin(t * Mathf.PI));
+                return;
+            }
+
+            _soul.SetSoulState(Soul.SoulState.Absorption);
+            _velocity = Mathf.Min(_settings.maxSpeed, _velocity + _settings.acceleration * Time.deltaTime);
+            Vector2 target = _absorption.position;
+            transform.position = Vector2.MoveTowards(transform.position, target, _velocity * Time.deltaTime);
+            if (((Vector2)transform.position - target).sqrMagnitude <= 0.01f) _soul.Disabled();
+            return;
+        }
+
         if(_soul.SoulStateEnum == Soul.SoulState.Floating)
         {
             // 魂の浮遊状態追従

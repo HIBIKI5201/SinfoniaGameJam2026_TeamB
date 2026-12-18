@@ -79,6 +79,15 @@ public class EnemyData : MonoBehaviour
         _soulAmount = _initialSoulAmount;
     }
 
+    // ピース固有の配置はそのままに、生成インスタンスだけ総量で設定する。
+    private int _totalReward = -1;
+    public void ConfigureReward(int total, int count)
+    {
+        _totalReward = Mathf.Max(0, total);
+        _soulCount = Mathf.Max(1, count);
+        _soulAmount = _totalReward / (float)_soulCount;
+    }
+
     //セッター
     public void SetCurrentHP(float currentHP)
     {
@@ -155,7 +164,12 @@ public class EnemyData : MonoBehaviour
             // 生成中に再入されても同じ敵の撃破報酬は1回。
             _isDead = true;
             if (SoulCount > 0 && SoulSpawner.Instance != null)
-                SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
+            {
+                if (_totalReward >= 0)
+                    SoulSpawner.Instance.SpawnReward(transform.position, Mathf.FloorToInt(_totalReward * combo), SoulCount);
+                else
+                    SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
+            }
             gameObject.SetActive(false);
         }
     }

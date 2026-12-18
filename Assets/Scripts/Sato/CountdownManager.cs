@@ -7,10 +7,15 @@ public class CountdownManager : MonoBehaviour
     [SerializeField] private TMP_Text countdownText;
     [SerializeField] private GameManager gameManager;
 
-    private void Start()
+    private bool _started;
+    public void Begin()
     {
+        if (_started) return;
+        _started = true;
         StartCoroutine(CountDown());
     }
+
+    public void ShowError(string message) => countdownText.text = message;
 
     private IEnumerator CountDown()
     {
@@ -23,11 +28,9 @@ public class CountdownManager : MonoBehaviour
         }
 
         countdownText.text = "GO!";
+        gameManager.StartGame();
         yield return new WaitForSeconds(1f);
 
-        countdownText.gameObject.SetActive(false);
-
-        // ゲーム開始
-        gameManager.StartGame();
+        countdownText.text = "";
     }
 }
