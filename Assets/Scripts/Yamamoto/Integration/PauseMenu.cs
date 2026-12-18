@@ -15,7 +15,9 @@ namespace Yamamoto.Integration
         [SerializeField] private ContractManager contracts;
         [SerializeField] private ScoreUI score;
         [SerializeField] private GameObject hud, panel;
-        [SerializeField] private Button resume, title;
+        [SerializeField] private Button resume, title, optionsButton;
+        [SerializeField] private GameOptions options;
+        private DivineEyeController eye;
         [SerializeField] private MenuNavigation menu;
 
         private bool resumeRequested, leaving;
@@ -25,6 +27,15 @@ namespace Yamamoto.Integration
         {
             resume.onClick.AddListener(() => resumeRequested = true);
             title.onClick.AddListener(ReturnToTitle);
+            optionsButton.onClick.AddListener(() =>
+            {
+                panel.SetActive(false);
+                options.Open(() =>
+                {
+                    panel.SetActive(true);
+                    menu.Show(1, resume, optionsButton, title);
+                });
+            });
         }
 
         private void LateUpdate()
@@ -33,15 +44,22 @@ namespace Yamamoto.Integration
                 SceneManager.GetActiveScene() != gameObject.scene) return;
             if (!resumeRequested && Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             resumeRequested = false;
+            if (options.IsOpen)
+            {
+                options.Close();
+                return;
+            }
             if (panel.activeSelf)
             {
                 menu.Hide();
                 panel.SetActive(false);
                 hud.SetActive(true);
+                if (eye) eye.Paused = false;
                 Time.timeScale = previousSpeed;
                 return;
             }
-            if (Time.timeScale <= 0) return;
+            eye = FindFirstObjectByType<DivineEyeController>();
+            if (eye) eye.Paused = true;
             previousSpeed = Time.timeScale;
             Time.timeScale = 0;
             hud.SetActive(false);
@@ -50,7 +68,7 @@ namespace Yamamoto.Integration
             var shooter = FindFirstObjectByType<PlayerShooter>();
             if (shooter && shooter.Crosshair) shooter.Crosshair.Hide();
             Cursor.visible = true;
-            menu.Show(0, resume, title);
+            menu.Show(0, resume, optionsButton, title);
         }
 
         private void ReturnToTitle()
@@ -63,7 +81,7 @@ namespace Yamamoto.Integration
 
         private void OnDestroy()
         {
-            if (previousSpeed > 0 && Time.timeScale == 0) Time.timeScale = previousSpeed;
+            if (leaving || (eye && eye.Paused)) Time.timeScale = 1;
         }
     }
 }

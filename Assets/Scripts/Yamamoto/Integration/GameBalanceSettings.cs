@@ -17,7 +17,7 @@ namespace Yamamoto.Integration
         [Min(0), Tooltip("獲得量と独立した得点倍率")] public float scoreRate;
         [Min(1), Tooltip("開始ライフ")] public int lives = 3;
         [Min(1), Tooltip("最大ライフ")] public int maxLives = 3;
-        [Min(1), Tooltip("契約間隔（秒）")] public int interval = 120;
+        [Min(1), Tooltip("契約間隔（秒）")] public int interval = 60;
         [Min(1), Tooltip("クリアに必要な契約回数")] public int contracts = 3;
 
         public DifficultySettings(int start, int cost, int enemy, int chest, float scroll, float score)
@@ -57,7 +57,7 @@ namespace Yamamoto.Integration
         [Min(0)] public float acceleration = 30f;
         [Min(0.1f)] public float maxSpeed = 20f;
         [Header("カンテラ（速度は各難易度の Speed）")]
-        public float height = 1.35f;
+        [HideInInspector] public float height = 1.35f; // 旧配置との互換用。本編は開始ピースの中心。
         [Tooltip("比較時のみ共通速度を使用")] public bool overrideSpeed;
         [Range(0.5f, 1.5f)] public float comparisonSpeed = 1f;
         [Min(0), Tooltip("毎秒の速度増加。0で加速なし")] public float scrollAcceleration;

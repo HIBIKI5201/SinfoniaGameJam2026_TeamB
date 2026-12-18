@@ -154,8 +154,10 @@ namespace Yamamoto.Player
 
         private void OnEyeChanged(bool active)
         {
-            CancelCharge();
-            if (active) _effects.StopCasting();
+            if (!active) return;
+            _commandFrame = -1;
+            if (_reticle != null) _reticle.Hide();
+            _effects.StopCasting();
         }
 
         private void LateUpdate()
@@ -169,7 +171,13 @@ namespace Yamamoto.Player
             }
             ResolveContracts?.Invoke(_souls);
             if (Ended) return;
-            if (_movement.IsMovementLocked || _gravity.IsDivineEyeActive || _commandFrame != Time.frameCount)
+            // 神の目中は聖靴の連射状態を保存し、復帰時の実際の押下で継続を決める。
+            if (_gravity.IsDivineEyeActive || _commandFrame != Time.frameCount)
+            {
+                if (_movement.IsGrounded) _feet.Cancel();
+                return;
+            }
+            if (_movement.IsMovementLocked)
             {
                 CancelCharge();
                 _effects.Tick(0f, false, _boots.circleWidth);
@@ -185,16 +193,16 @@ namespace Yamamoto.Player
             Vector2 aim = _focus.Aim(_camera, pointer, Chest,
                 _visual.flipX ? -axes.RightDirection : axes.RightDirection);
 
+            if (_feet.Sustained && !_input.BootsHeld) _movement.EndHover();
             if (_feet.Ready(_input, _grounded, _jumped, now, _boots)) FireBoots(now, axes);
             if (Ended) return;
             if (_focus.Ready(_input, now, _souls.CurrentSoul >= _rosary.cost, _rosary.chargeSeconds))
             {
                 bool success = _souls.CurrentSoul >= _rosary.cost && Launch(true, Chest, aim);
                 if (Ended) return;
-                _focus.Complete(now, success && _input.RosaryHeld && _souls.CurrentSoul >= _rosary.cost,
-                    _rosary.chargeSeconds);
+                _focus.Complete(now, success, _rosary.chargeSeconds);
             }
-            _effects.Tick(Charge, _feet.Repeating && _input.BootsHeld && !_grounded, _boots.circleWidth);
+            _effects.Tick(Charging ? Charge : 0f, _feet.Repeating && _input.BootsHeld && !_grounded, _boots.circleWidth);
             if (_reticle != null)
                 _reticle.Show(pointer, _rosary.cursorPixels, Charge, _souls.CurrentSoul < _rosary.cost);
         }
@@ -246,6 +254,16 @@ namespace Yamamoto.Player
                 if (!shot.Active) _active.RemoveAt(i);
                 else i++;
             }
+        }
+
+        internal bool Visible(EnemyData enemy, Collider2D hit)
+        {
+            if (_follow == null) return true;
+            // ズーム中も通常の視野を使う。親子の当たり判定は同じ本体の絵で判定。
+            var bounds = enemy.TryGetComponent<SpriteRenderer>(out var sprite) && sprite.sprite != null
+                ? sprite.bounds : hit.bounds;
+            return _follow.NormalArea.Overlaps(bounds.center, Vector2.right * bounds.extents.x,
+                Vector2.up * bounds.extents.y);
         }
 
         internal void OnImpact(SoulShot shot, EnemyData enemy, float damage, bool killed, bool first = false)

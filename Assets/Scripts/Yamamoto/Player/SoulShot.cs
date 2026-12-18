@@ -199,7 +199,7 @@ namespace Yamamoto.Player
                     }
                     var enemy = hit.collider.GetComponentInParent<EnemyData>();
                     if (enemy == null || _hit.Contains(enemy) || enemy.IsDead ||
-                        !enemy.isActiveAndEnabled || enemy.CurrentHP <= 0f) continue;
+                        !enemy.isActiveAndEnabled || enemy.CurrentHP <= 0f || !_owner.Visible(enemy, hit.collider)) continue;
                     // 等距離は地形を優先。親子Colliderは同一のEnemyDataに集約。
                     if (hit.distance == nearest && (target == null ||
                         target.GetInstanceID() <= enemy.GetInstanceID())) continue;

@@ -5,8 +5,8 @@ using UnityEngine;
 [DefaultExecutionOrder(240)]
 public class GameTimer : MonoBehaviour
 {
-    public const float TimeLimit = 360f;
-    public float Interval { get; private set; } = 120f;
+    public const float TimeLimit = 180f;
+    public float Interval { get; private set; } = 60f;
     public int RequiredContracts { get; private set; } = 3;
     public float Duration => Interval * RequiredContracts;
     public float UntilNext => Mathf.Max(0, Interval * _nextContractNumber - ElapsedTimeSeconds);
@@ -53,7 +53,7 @@ public class GameTimer : MonoBehaviour
     {
         if (!_isRunning || Time.timeScale == 0f || seconds <= 0f) return;
 
-        // 6分間の小さなフレーム誤差を積み重ねない。
+        // 契約までの小さなフレーム誤差を積み重ねない。
         _elapsed = Math.Min(Duration, _elapsed + seconds);
         ElapsedTimeSeconds = (float)_elapsed;
         OnTimeChanged?.Invoke(ElapsedTimeSeconds);

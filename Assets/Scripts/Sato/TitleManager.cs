@@ -10,7 +10,9 @@ public class TitleManager : MonoBehaviour
     [SerializeField] private GameBalanceSettings settings;
     [SerializeField] private MenuNavigation menu;
     [SerializeField] private GameObject home, difficultyPanel, guide;
-    [SerializeField] private Button play, help, quit, back;
+    [SerializeField] private Button play, help, quit, back, optionsButton;
+    [SerializeField] private GameOptions options;
+    [SerializeField] private TMP_Text gravityHint;
     [SerializeField] private Button[] choices;
     [SerializeField] private TMP_Text[] details;
     [SerializeField] private GameObject[] pages;
@@ -39,6 +41,11 @@ public class TitleManager : MonoBehaviour
         Cursor.visible = true;
         help.onClick.AddListener(OpenGuide);
         quit.onClick.AddListener(Quit);
+        optionsButton.onClick.AddListener(() =>
+        {
+            home.SetActive(false);
+            options.Open(() => Home(2));
+        });
         back.onClick.AddListener(() => Home(0));
         for (int i = 0; i < choices.Length; i++)
         {
@@ -56,7 +63,8 @@ public class TitleManager : MonoBehaviour
         if (home.activeSelf)
             lantern.sprite = frames[(int)(Time.unscaledTime * frameRate) % frames.Length];
         if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
-        if (guide.activeSelf) CloseGuide();
+        if (options.IsOpen) options.Close();
+        else if (guide.activeSelf) CloseGuide();
         else if (difficultyPanel.activeSelf) Home(0);
     }
 
@@ -65,7 +73,7 @@ public class TitleManager : MonoBehaviour
         guide.SetActive(false);
         difficultyPanel.SetActive(false);
         home.SetActive(true);
-        menu.Show(selected, play, help, quit);
+        menu.Show(selected, play, help, optionsButton, quit);
     }
 
     // 既存のゲーム開始ボタンから呼ぶ。
@@ -101,6 +109,9 @@ public class TitleManager : MonoBehaviour
         difficultyPanel.SetActive(false);
         guide.SetActive(true);
         var value = settings.For(isGameStarting ? Selected.Value : Difficulty.Normal);
+        gravityHint.text = GameOptions.InvertQE
+            ? "Q は反時計回り、E は時計回りに重力を90度ずつ予約。"
+            : "Q は時計回り、E は反時計回りに重力を90度ずつ予約。";
         rules.text = $"契約を{value.contracts}回成功させるとゲームクリアです。";
         contract.text = $"{value.interval}秒ごとに契約が行われます。ソウルがノルマに届かないとゲームオーバーです。\n" +
             $"契約に成功するとノルマ分を支払い、残ったソウルの{settings.carry * 100:0.##}%を持ち越します。\n" +

@@ -80,6 +80,31 @@ namespace Yamamoto.Player
                 Height * 0.5f + y, Height * 0.5f - y);
         }
 
+        // 分離軸は活動範囲の2辺と対象の2辺。画面の回転中もワールドAABBに拡大しない。
+        internal bool Overlaps(Vector2 center, Vector2 halfX, Vector2 halfY, float radius = 0f)
+        {
+            var delta = center - CenterPosition;
+            return IntersectsOn(_axes.RightDirection, delta, halfX, halfY, radius) &&
+                   IntersectsOn(_axes.UpDirection, delta, halfX, halfY, radius) &&
+                   IntersectsOn(halfX.normalized, delta, halfX, halfY, radius) &&
+                   IntersectsOn(halfY.normalized, delta, halfX, halfY, radius);
+        }
+
+        private bool IntersectsOn(Vector2 axis, Vector2 delta, Vector2 x, Vector2 y, float radius)
+        {
+            float limit = Mathf.Abs(Vector2.Dot(axis, _axes.RightDirection)) * Width * 0.5f +
+                          Mathf.Abs(Vector2.Dot(axis, _axes.UpDirection)) * Height * 0.5f +
+                          Mathf.Abs(Vector2.Dot(axis, x)) + Mathf.Abs(Vector2.Dot(axis, y));
+            return Mathf.Abs(Vector2.Dot(delta, axis)) <= limit + radius + _roundingMargin;
+        }
+
+        internal bool Overlaps(BoxCollider2D box)
+        {
+            var t = box.transform;
+            return Overlaps(box.bounds.center, t.TransformVector(Vector2.right * (box.size.x * 0.5f)),
+                t.TransformVector(Vector2.up * (box.size.y * 0.5f)), box.edgeRadius);
+        }
+
         private readonly PlayerAxes _axes;
         private readonly float _roundingMargin;
     }

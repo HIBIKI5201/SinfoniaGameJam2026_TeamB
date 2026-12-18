@@ -7,6 +7,7 @@ namespace Yamamoto.Player
     {
         public bool Repeating { get; private set; }
         private bool _armed;
+        public bool Sustained { get; private set; }
         private double _due;
         private double _cooldown;
 
@@ -16,7 +17,7 @@ namespace Yamamoto.Player
             if (input.BootsPressed && (!grounded || (jumped && input.BootsHeld)))
             {
                 _armed = true;
-                Repeating = false;
+                Repeating = Sustained = false;
                 _due = Math.Max(_cooldown, now + (jumped ? settings.jumpDelay : 0));
             }
             return !grounded && _armed && now + 0.0001 >= _due;
@@ -27,19 +28,20 @@ namespace Yamamoto.Player
             // 0.25秒は物理12.5刻み。遅れを次の期限に累積させず、一度に複数発も出さない。
             _cooldown = now + interval;
             _due = now - _due >= interval ? _cooldown : _due + interval;
+            Sustained = Repeating;
             Repeating = true;
         }
 
         public void Insufficient(double now)
         {
-            Repeating = false;
+            Repeating = Sustained = false;
             _due = now;
         }
 
         public void Cancel()
         {
             _armed = false;
-            Repeating = false;
+            Repeating = Sustained = false;
         }
 
         public void Reset()

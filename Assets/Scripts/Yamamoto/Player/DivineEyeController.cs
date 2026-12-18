@@ -43,7 +43,18 @@ namespace Yamamoto.Player
         private CameraController _camera;
         private double _nextActivation, _nextDirection, _endTime;
         private float _directionDuration;
-        private bool _ended;
+        private bool _ended, _turning, _insideAtStart, _adjustAfterPhysics;
+        private double _nextGravity;
+        private float _priorSpeed;
+        private Vector2 _pendingRoute;
+        private SafeArea _before;
+        private BoxCollider2D _box;
+        public bool Paused { get; set; }
+        public Vector2 RoutePreview { get; private set; }
+        public int PlannedTurns { get; private set; }
+        public bool GravityReady => !_ended && !_turning && GravityRemaining <= 0f;
+        public float GravityRemaining => Mathf.Max(0, (float)(_nextGravity - (_ended ? _endTime : Time.timeAsDouble)));
+        public bool CanOperate => !Paused && (Time.timeScale > 0 || IsDivineEyeActive);
 
         private void Awake()
         {
@@ -52,6 +63,9 @@ namespace Yamamoto.Player
             _input = GetComponent<PlayerInputHandler>();
             _settings = _settings != null ? Instantiate(_settings) : ScriptableObject.CreateInstance<DivineEyeSettings>();
             _settings.directionDelay = _directionDelay;
+            _box = GetComponent<BoxCollider2D>();
+            _gravity.TurnStarted += BeginTurn;
+            _gravity.TurnFinished += FinishTurn;
         }
 
         public void Bind(CanteraController lamp, CameraController camera)
@@ -64,40 +78,100 @@ namespace Yamamoto.Player
 
         internal bool TrySet(bool active)
         {
-            if (_ended || Time.timeScale == 0f || !isActiveAndEnabled) return false;
+            if (_ended || !CanOperate || !isActiveAndEnabled) return false;
             if (IsDivineEyeActive == active) return true;
             if (active && !CanActivate) return false;
             IsDivineEyeActive = active;
-            // 解除時には発動中の自由落下と外力をそのまま渡す。
-            if (active) _movement.BeginEye();
-            else _nextActivation = Time.timeAsDouble + _settings.reactivationDelay;
-            _input.RequireRelease();
+            if (active)
+            {
+                _movement.BeginEye();
+                _priorSpeed = Time.timeScale;
+                Time.timeScale = _priorSpeed * _settings.Speed;
+            }
+            else
+            {
+                Time.timeScale = _priorSpeed;
+                _nextActivation = Time.timeAsDouble + _settings.reactivationDelay;
+                _pendingRoute = RoutePreview;
+                int turns = PlannedTurns;
+                RoutePreview = default;
+                PlannedTurns = 0;
+                // 拒否時も、進路だけは回転前の座標系で処理する。
+                if (turns == 0 || !GravityReady || !_gravity.TryRotateGravity(turns))
+                    CommitRoute();
+            }
             OnDivineEyeStateChanged?.Invoke(active);
             return true;
         }
 
-        public bool TrySelectMoveDirection(Vector2 screenMoveDirection)
+        internal void ReserveTurn(int step)
         {
-            if (_movement.IsMovementLocked || !IsDivineEyeActive || !DirectionReady || Time.timeScale == 0f) return false;
-            Vector2 before = _lamp.MoveDirection;
-            var axes = _camera != null ? _camera.ScreenAxes : _gravity.Axes;
-            if (!_lamp.TrySetScreenDirection(screenMoveDirection, axes)) return false;
-            // 比較するのはワールド上の進路。カメラだけが回っても消費しない。
-            if (_lamp.MoveDirection != before)
-            {
-                DirectionChanges++;
-                _directionDuration = Mathf.Max(0f, _settings.directionDelay);
-                _nextDirection = Time.timeAsDouble + _directionDuration;
-            }
-            // 同一進路も成功。進路の変更通知とは別に発光させる。
-            DirectionConfirmed?.Invoke(_lamp.MoveDirection);
-            return TrySet(false);
+            if (IsDivineEyeActive && GravityReady && !Paused && !_movement.IsMovementLocked)
+                PlannedTurns = (PlannedTurns + step) % 4;
         }
 
-        // 超強化の発動時、または検証シーンの進路リセットで一度だけ呼ぶ。
+        public bool TrySelectMoveDirection(Vector2 screenMoveDirection)
+        {
+            if (_movement.IsMovementLocked || !IsDivineEyeActive || !DirectionReady || Paused) return false;
+            if (screenMoveDirection != Vector2.left && screenMoveDirection != Vector2.right &&
+                screenMoveDirection != Vector2.up && screenMoveDirection != Vector2.down) return false;
+            RoutePreview = screenMoveDirection;
+            return true;
+        }
+
+        private PlayerAxes Screen => _camera != null ? _camera.ScreenAxes : _gravity.Axes;
+
+        private void BeginTurn(int step)
+        {
+            if (step == 0 || _ended) return;
+            _turning = true;
+            _insideAtStart = false;
+            if (_lamp == null || !_lamp.IsInitialized) return;
+            if (_camera != null)
+            {
+                _before = _camera.NormalArea;
+                _insideAtStart = _before.Overlaps(_box);
+            }
+        }
+
+        private void FinishTurn(bool success)
+        {
+            if (!_turning) return;
+            _turning = false;
+            if (success)
+            {
+                _nextGravity = Time.timeAsDouble + _settings.gravityDelay;
+                _adjustAfterPhysics = _insideAtStart;
+            }
+            CommitRoute();
+        }
+
+        // 回転を確定したFixedUpdateの後にも物理移動がある。カメラ追従直前に一度だけ補正する。
+        private void LateUpdate()
+        {
+            if (!_adjustAfterPhysics) return;
+            _adjustAfterPhysics = false;
+            if (_lamp != null && _camera != null) _lamp.CorrectTurn(_box, _before, Screen);
+        }
+
+        // 重力だけの変更ではワールド進路を保ち、明示された進路だけを確定後の画面軸で変換する。
+        private void CommitRoute()
+        {
+            Vector2 route = _pendingRoute;
+            _pendingRoute = default;
+            if (route == Vector2.zero || !DirectionReady) return;
+            Vector2 before = _lamp.MoveDirection;
+            if (!_lamp.TrySetScreenDirection(route, Screen) || _lamp.MoveDirection == before) return;
+            DirectionChanges++;
+            _lamp.PauseScroll();
+            _directionDuration = Mathf.Max(0f, _settings.directionDelay);
+            _nextDirection = Time.timeAsDouble + _directionDuration;
+            DirectionConfirmed?.Invoke(_lamp.MoveDirection);
+        }
+
         internal void RestoreDirection()
         {
-            if (!_ended) _nextDirection = 0;
+            if (!_ended) _nextDirection = _nextGravity = 0;
         }
 
         public void ResetState(bool ended = false)
@@ -105,9 +179,13 @@ namespace Yamamoto.Player
             if (ended && !_ended) _endTime = Time.timeAsDouble;
             _ended = ended;
             _nextActivation = 0;
+            _turning = _adjustAfterPhysics = false;
+            _pendingRoute = RoutePreview = default;
+            PlannedTurns = 0;
+            if (IsDivineEyeActive && !Paused) Time.timeScale = _priorSpeed;
             if (!ended)
             {
-                _nextDirection = 0;
+                _nextDirection = _nextGravity = 0;
                 _directionDuration = 0;
                 DirectionChanges = 0;
             }
@@ -128,6 +206,14 @@ namespace Yamamoto.Player
         }
 
         private void OnDisable() => ResetState(_ended);
-        private void OnDestroy() => Destroy(_settings);
+        private void OnDestroy()
+        {
+            if (_gravity != null)
+            {
+                _gravity.TurnStarted -= BeginTurn;
+                _gravity.TurnFinished -= FinishTurn;
+            }
+            Destroy(_settings);
+        }
     }
 }

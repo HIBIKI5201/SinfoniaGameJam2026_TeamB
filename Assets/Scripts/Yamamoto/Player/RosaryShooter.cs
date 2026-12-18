@@ -6,25 +6,23 @@ namespace Yamamoto.Player
     {
         public bool Charging { get; private set; }
         public float Progress { get; private set; }
-        private double _start;
+        private double _start = double.NegativeInfinity;
         private Vector2 _lastAim;
 
         public bool Ready(PlayerCommands input, double now, bool enough, float seconds)
         {
-            if (!Charging && enough && (input.RosaryPressed || input.RosaryHeld))
-            {
-                Charging = true;
-                _start = now;
-            }
-            Progress = Charging ? Mathf.Clamp01((float)(now - _start) / seconds) : 0f;
-            return Charging && now + 0.0001 >= _start + seconds;
+            // 基準は最後に支払いが成功した時刻。持ち替えやボタン解放で短絡させない。
+            Progress = Mathf.Clamp01((float)(now - _start) / Mathf.Max(0.001f, seconds));
+            Charging = now + 0.00001 < _start + seconds;
+            return !Charging && enough && (input.RosaryPressed || input.RosaryHeld);
         }
 
-        public void Complete(double now, bool restart, double duration)
+        public void Complete(double now, bool success, double duration)
         {
-            Charging = restart;
+            if (!success) return;
+            Charging = duration > 0;
             Progress = 0f;
-            _start = now - _start >= duration * 2 ? now : _start + duration;
+            _start = now;
         }
 
         public Vector2 Aim(Camera camera, Vector2 mouse, Vector3 origin, Vector2 forward)
@@ -43,9 +41,11 @@ namespace Yamamoto.Player
 
         public void Cancel(bool clearAim = false)
         {
+            if (!clearAim) return;
             Charging = false;
-            Progress = 0f;
-            if (clearAim) _lastAim = Vector2.zero;
+            Progress = 1f;
+            _start = double.NegativeInfinity;
+            _lastAim = Vector2.zero;
         }
     }
 }
