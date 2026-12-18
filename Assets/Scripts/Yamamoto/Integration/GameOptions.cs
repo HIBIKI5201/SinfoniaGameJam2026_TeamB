@@ -13,7 +13,7 @@ namespace Yamamoto.Integration
         private const string Music = "Cantera.BGM";
         private const string Effects = "Cantera.SE";
         private const string Invert = "Cantera.InvertQE";
-        public static bool InvertQE { get; private set; } = true;
+        public static bool InvertQE { get; private set; }
 
         [SerializeField] private AudioMixer mixer;
         [SerializeField] private MenuNavigation menu;
@@ -25,7 +25,7 @@ namespace Yamamoto.Integration
         public bool IsOpen => panel.activeSelf;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void LoadDirection() => InvertQE = PlayerPrefs.GetInt(Invert, 1) != 0;
+        private static void LoadDirection() => InvertQE = PlayerPrefs.GetInt(Invert, 0) != 0;
 
         private void Start()
         {

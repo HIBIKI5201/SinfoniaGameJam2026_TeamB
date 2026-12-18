@@ -61,6 +61,9 @@ namespace Yamamoto.Player
                 _input.RequireRelease();
                 return;
             }
+            if (commands.QuarterTurns != 0 && _eye != null)
+                _eye.TryStartTurn(commands.QuarterTurns);
+
             _movement.SetHorizontalInput(commands.Horizontal);
             bool buffered = _movement.TakeBufferedJump();
             bool jumped = buffered || (commands.BootsPressed && _movement.RequestJump());

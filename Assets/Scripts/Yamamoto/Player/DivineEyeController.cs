@@ -12,6 +12,7 @@ namespace Yamamoto.Player
         [SerializeField, Min(0f), Tooltip("進路確定後の待ち時間（秒）。神の目の再発動時間は別設定")]
         private float _directionDelay = 5f;
         public DivineEyeSettings Settings => _settings;
+        internal float DirectionDelay => _directionDelay;
         public bool IsDivineEyeActive { get; private set; }
         public float Remaining => Mathf.Max(0f, (float)(_nextActivation - Time.timeAsDouble));
         public bool CanActivate => isActiveAndEnabled && !_ended && Time.timeScale > 0f &&
@@ -97,11 +98,18 @@ namespace Yamamoto.Player
                 RoutePreview = default;
                 PlannedTurns = 0;
                 // 拒否時も、進路だけは回転前の座標系で処理する。
-                if (turns == 0 || !GravityReady || !_gravity.TryRotateGravity(turns))
+                if (!TryStartTurn(turns))
                     CommitRoute();
             }
             OnDivineEyeStateChanged?.Invoke(active);
             return true;
+        }
+
+        // 通常入力と予約の確定で同じ判定を通す。待ち時間と位置補正は回転成功時だけ適用する。
+        internal bool TryStartTurn(int turns)
+        {
+            return turns != 0 && isActiveAndEnabled && CanOperate && GravityReady &&
+                _gravity.TryRotateGravity(turns);
         }
 
         internal void ReserveTurn(int step)

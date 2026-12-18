@@ -94,9 +94,7 @@ namespace Yamamoto.Player
                 if (keyboard == null) return new PlayerCommands(toggleEye: entering || leaving);
                 // 神の目の中で押し始めたキーだけを解放まで遮断する。
                 TrackKeys(keyboard);
-                int turns = Axis(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame);
-                if (GameOptions.InvertQE) turns = -turns;
-                return new PlayerCommands(quarterTurns: turns, toggleEye: entering || leaving,
+                return new PlayerCommands(quarterTurns: ReadTurn(keyboard), toggleEye: entering || leaving,
                     screenDirection: ReadDirection(keyboard));
             }
             if (keyboard == null)
@@ -124,9 +122,17 @@ namespace Yamamoto.Player
             return new PlayerCommands(
                 horizontal: Axis(left, right),
                 jump: grounded && pressed,
+                quarterTurns: rotating ? 0 : ReadTurn(keyboard),
                 bootsPressed: pressed, bootsHeld: held, pointer: pointer,
                 rosaryPressed: clicked && !_blockMouse, rosaryHeld: clicking && !_blockMouse,
                 shoot: !grounded && (pressed || held));
+        }
+
+        // 押した瞬間だけを読み、通常時と神の目で同じ反転設定を使う。
+        private static int ReadTurn(Keyboard keyboard)
+        {
+            int turns = Axis(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame);
+            return GameOptions.InvertQE ? -turns : turns;
         }
 
         // 新しく押した方向だけを採用。完全に同じフレームなら A、D、W、S の順で優先。
