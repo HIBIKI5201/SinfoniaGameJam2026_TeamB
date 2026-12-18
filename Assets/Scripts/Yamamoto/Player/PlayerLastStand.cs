@@ -33,7 +33,7 @@ namespace Yamamoto.Player
         [Header("残機0の射撃性能")]
         [SerializeField] private bool _enableBoost = true;
         [SerializeField] private LastStandPreset _preset = LastStandPreset.B;
-        [SerializeField, Tooltip("発動時に一度だけ進路変更の待ち時間を解除")]
+        [SerializeField, Tooltip("発動時に一度だけ進路・重力変更の待ち時間を解除")]
         private bool _restoreDirection = true;
         [SerializeField] private LastStandProfile _a = new LastStandProfile(2, 0.08f, 0.8f, 2f, 1, 5);
         [SerializeField] private LastStandProfile _b = new LastStandProfile(1, 0.04f, 0.12f, 4f, 1, 5);

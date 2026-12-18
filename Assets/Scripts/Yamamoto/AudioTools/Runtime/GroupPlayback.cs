@@ -355,6 +355,29 @@ namespace Yamamoto.AudioTools
         /// <summary>
         ///     自動再生しない2D音源を専用の増幅経路に接続する。
         /// </summary>
+        // Masterの補正、音源ごとの倍率、試聴モニターは変えず、バスの最終段だけを変更する。
+        public static void SetVolumes(AudioMixer mixer, int music, int effects)
+        {
+            mixer.SetFloat("BgmVolume", Decibels(music));
+            mixer.SetFloat("SeVolume", Decibels(effects));
+            if (Current == null) return;
+            Current.SyncMute(Current._music, true);
+            Current.SyncMute(Current._outgoing, true);
+            foreach (Voice voice in Current._effects) Current.SyncMute(voice, false);
+        }
+
+        private static float Decibels(int percent) =>
+            percent <= 0 ? -80f : 20f * Mathf.Log10(Mathf.Min(percent, 100) * 0.01f);
+
+        // -80dBの微小な残音も0%では止める。再生位置は保持する。
+        private void SyncMute(Voice voice, bool music)
+        {
+            if (voice == null || !voice.Source) return;
+            var output = music ? _bgmOutput : _seOutput;
+            if (output && output.audioMixer.GetFloat(music ? "BgmVolume" : "SeVolume", out float db))
+                voice.Source.mute = db <= -80f;
+        }
+
         private Voice CreateVoice(AudioGroup group, int index)
         {
             GameObject child = new GameObject(group.name);
@@ -365,6 +388,7 @@ namespace Yamamoto.AudioTools
             source.outputAudioMixerGroup = group.Category == AudioGroup.Kind.Bgm ? _bgmOutput : _seOutput;
             Voice voice = new Voice { Source = source };
             voice.Assign(group, index);
+            SyncMute(voice, group.Category == AudioGroup.Kind.Bgm);
             return voice;
         }
 

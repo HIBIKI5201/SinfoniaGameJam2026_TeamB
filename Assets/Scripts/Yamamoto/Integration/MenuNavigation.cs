@@ -10,7 +10,7 @@ namespace Yamamoto.Integration
     public sealed class MenuNavigation : MonoBehaviour
     {
         private EventSystem events;
-        private Button[] buttons;
+        private Selectable[] buttons;
         private int index;
         private int openedFrame;
 
@@ -20,7 +20,9 @@ namespace Yamamoto.Integration
             events.sendNavigationEvents = false;
         }
 
-        public void Show(int first, params Button[] items)
+        public void Show(int first, params Button[] items) => ShowControls(first, items);
+
+        public void ShowControls(int first, params Selectable[] items)
         {
             buttons = items;
             openedFrame = Time.frameCount;
@@ -43,7 +45,8 @@ namespace Yamamoto.Integration
         {
             if (buttons == null || Time.frameCount == openedFrame) return;
             var mouse = Mouse.current;
-            if (mouse != null && mouse.delta.ReadValue() != Vector2.zero)
+            if (mouse != null && (mouse.leftButton.wasPressedThisFrame ||
+                (!mouse.leftButton.isPressed && mouse.delta.ReadValue() != Vector2.zero)))
             {
                 for (int i = 0; i < buttons.Length; i++)
                 {
@@ -56,6 +59,16 @@ namespace Yamamoto.Integration
 
             var k = Keyboard.current;
             if (k == null || k.escapeKey.wasPressedThisFrame) return;
+            if (buttons[index] is Slider slider)
+            {
+                int step = (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame ? 5 : 0)
+                    - (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame ? 5 : 0);
+                if (step != 0)
+                {
+                    slider.value += step;
+                    return;
+                }
+            }
             int move = 0;
             if (k.wKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame ||
                 k.upArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) move = -1;

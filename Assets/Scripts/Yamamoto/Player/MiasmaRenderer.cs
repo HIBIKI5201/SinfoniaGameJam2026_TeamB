@@ -24,7 +24,7 @@ namespace Yamamoto.Player
         private Mesh _mesh;
         private Material _material;
         private ParticleSystem _lights;
-        private CanteraAura _aura;
+        private CanteraAura _aura, _outer;
         private DirectionVfx _directions;
         private GravityController _gravity;
         private BoxCollider2D _player;
@@ -39,6 +39,7 @@ namespace Yamamoto.Player
             _mist = Instantiate(_mist);
             _indicator = Instantiate(_indicator);
             _aura = new CanteraAura(transform, _indicator);
+            _outer = new CanteraAura(transform, _indicator, true);
             _material = new Material(_shader);
             _directions = new DirectionVfx(_material, _indicator);
             _mesh = new Mesh
@@ -93,6 +94,7 @@ namespace Yamamoto.Player
             var shared = _eye.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
             _lights.GetComponent<ParticleSystemRenderer>().sharedMaterial = shared;
             _aura.Bind(shared);
+            _outer.Bind(shared);
         }
 
         private void Detach()
@@ -129,6 +131,7 @@ namespace Yamamoto.Player
             _blink = _confirmed = _flow = 0;
             _sequence = 0;
             _aura?.Clear();
+            _outer?.Clear();
             _directions?.Clear(_eye != null ? _eye.DirectionChanges : 0);
             Warning = Vector4.zero;
         }
@@ -197,12 +200,12 @@ namespace Yamamoto.Player
                 if (_panel.enabled) ClearEffects();
                 return;
             }
-            if (_panel.enabled && Time.timeScale <= 0f) return;
+            if (_panel.enabled && !_eye.CanOperate) return;
             var frame = _detector.Frame;
             if (frame.Current.Height <= 0) return;
             _panel.enabled = true;
             bool active = _eye.IsDivineEyeActive;
-            float dt = Time.deltaTime;
+            float dt = active ? Time.unscaledDeltaTime : Time.deltaTime;
             if (active && dt > 0) Emit(dt);
             _flow += dt * _mist.flow;
             float size = _view.CurrentOrthographicSize;
@@ -212,6 +215,9 @@ namespace Yamamoto.Player
                 _indicator.optionOpacity * _aura.OptionVisibility, _indicator.auraRadius, _indicator.auraWidth));
             SetTint("_Halo", _indicator.auraColor, _aura.RingOpacity);
             _material.SetFloat("_Recovery", _aura.Pulse);
+            _outer.Tick(_lamp.transform.position, size / 540f, _eye.GravityReady, dt);
+            SetTint("_Violet", _indicator.gravityColor, _outer.RingOpacity);
+            _material.SetVector("_Outer", new Vector4(_indicator.gravityRadius, _indicator.gravityWidth, _outer.Pulse, 0));
             float scale = 270f / size;
             var area = frame.Current;
             Vector2 previous = Axis(area.RotationAngle - frame.Previous.RotationAngle);
@@ -219,6 +225,15 @@ namespace Yamamoto.Player
             Warning = Strength(frame);
             var axes = _view.ScreenAxes;
             var dir = _lamp.MoveDirection;
+            // 金は確定後の画面方向、紫は今見ている地形に対する重力の向き。
+            Vector2 route = _eye.RoutePreview;
+            if (route != Vector2.zero) dir = axes.ScreenToWorld(route);
+            Vector2 down = Quaternion.Euler(0, 0, 90f * _eye.PlannedTurns) * Vector2.down;
+            Vector2 delta = _detector.PlayerCenter - (Vector2)_view.transform.position;
+            Vector2 hero = new Vector2(Vector2.Dot(delta, axes.RightDirection), Vector2.Dot(delta, axes.UpDirection));
+            hero *= 540f / size;
+            _material.SetVector("_Plan", _eye.PlannedTurns == 0 ? Vector4.zero :
+                new Vector4(hero.x, hero.y, down.x, down.y));
             _directions.Draw(axes, _detector.PlayerCenter - (Vector2)_view.transform.position,
                 _player.size.y * Mathf.Abs(_player.transform.lossyScale.y), 540f / size);
             if (_damage != null)

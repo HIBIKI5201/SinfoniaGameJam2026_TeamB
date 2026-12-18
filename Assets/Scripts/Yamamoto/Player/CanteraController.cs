@@ -26,6 +26,7 @@ namespace Yamamoto.Player
         /// <returns>座標・方向が有効ならtrue。失敗時も移動を止める。</returns>
         public bool Initialize(Vector2 position, Vector2 worldDirection)
         {
+            _resumeAt = 0;
             IsScrolling = false;
             IsInitialized = false;
             if (!Finite(position) || !ValidDirection(worldDirection)) return false;
@@ -94,9 +95,38 @@ namespace Yamamoto.Player
         [SerializeField] private Vector2 _initialOffset = new Vector2(0f, 1.35f);
         [SerializeField, Min(0f)] private float _moveSpeed = 1f;
 
+        [SerializeField, Min(0f), Tooltip("進路変更時だけ自動移動を止める秒数")]
+        private float _turnPause = 0.15f;
+        private double _resumeAt;
+        internal void PauseScroll() => _resumeAt = Time.timeAsDouble + _turnPause;
+
+        // 奇数回転で縦の短辺が新たにプレイヤーを切る場合だけ、全身が入る位置まで一度動かす。
+        internal void CorrectTurn(BoxCollider2D box, SafeArea before, PlayerAxes axes)
+        {
+            if (Mathf.Abs(Mathf.DeltaAngle(before.RotationAngle, axes.RotationAngle)) % 180f < 1f) return;
+            Vector2 origin = transform.position;
+            var oldAxes = new PlayerAxes(Quaternion.Euler(0, 0, before.RotationAngle) * Vector2.down);
+            var unturned = new SafeArea(origin, oldAxes, before.Height * 0.5f, CameraController.GameAspect);
+            Vector2 point = box.bounds.center;
+            Vector2 scale = box.transform.lossyScale;
+            float hx = Mathf.Abs(scale.x) * box.size.x * 0.5f;
+            float hy = Mathf.Abs(scale.y) * box.size.y * 0.5f;
+            if (!unturned.Overlaps(point, oldAxes.RightDirection * hx, oldAxes.UpDirection * hy, box.edgeRadius)) return;
+            float offset = Vector2.Dot(point - origin, axes.UpDirection);
+            float half = hy + box.edgeRadius;
+            float edge = Mathf.Abs(offset) - before.Height * 0.5f;
+            if (edge <= half) return; // 一部が残っている場合は補正対象外。
+
+            // 外向きの慣性で即座に再退出しないように、次の物理1ステップ分だけ余白を取る。
+            Vector2 outward = axes.UpDirection * Mathf.Sign(offset);
+            float speed = Mathf.Max(0f, Vector2.Dot(box.attachedRigidbody.linearVelocity, outward));
+            float margin = Mathf.Min(0.2f, speed * Time.fixedDeltaTime + 2f * Physics2D.defaultContactOffset);
+            transform.position += (Vector3)(outward * (edge + half + margin));
+        }
+
         private void Update()
         {
-            if (IsScrolling)
+            if (IsScrolling && Time.timeAsDouble >= _resumeAt)
                 transform.position += (Vector3)(MoveDirection * (_moveSpeed * Time.deltaTime));
         }
 

@@ -4,18 +4,24 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Yamamoto.Integration;
+using Yamamoto.Player;
 
 public class TitleManager : MonoBehaviour
 {
     [SerializeField] private GameBalanceSettings settings;
     [SerializeField] private MenuNavigation menu;
     [SerializeField] private GameObject home, difficultyPanel, guide;
-    [SerializeField] private Button play, help, quit, back;
+    [SerializeField] private Button play, help, quit, back, optionsButton;
+    [SerializeField] private GameOptions options;
     [SerializeField] private Button[] choices;
     [SerializeField] private TMP_Text[] details;
     [SerializeField] private GameObject[] pages;
     [SerializeField] private Button previous, next, close;
-    [SerializeField] private TMP_Text pageNumber, rules, contract;
+    [SerializeField] private TMP_Text pageNumber;
+    [SerializeField] private DivineEyeController guidePlayer;
+    [SerializeField] private TMP_Text rulesInterval, rulesClear, bootsCost, rosaryCost;
+    [SerializeField] private TMP_Text routeDelay, gravityDelay, gravityQ, gravityE;
+    [SerializeField] private TMP_Text contractCheck, carryOver, lifeLimit, recovery, contractGoal;
     [SerializeField] private Image lantern;
     [SerializeField] private Sprite[] frames;
     [SerializeField] private float frameRate;
@@ -39,6 +45,11 @@ public class TitleManager : MonoBehaviour
         Cursor.visible = true;
         help.onClick.AddListener(OpenGuide);
         quit.onClick.AddListener(Quit);
+        optionsButton.onClick.AddListener(() =>
+        {
+            home.SetActive(false);
+            options.Open(() => Home(2));
+        });
         back.onClick.AddListener(() => Home(0));
         for (int i = 0; i < choices.Length; i++)
         {
@@ -56,7 +67,8 @@ public class TitleManager : MonoBehaviour
         if (home.activeSelf)
             lantern.sprite = frames[(int)(Time.unscaledTime * frameRate) % frames.Length];
         if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
-        if (guide.activeSelf) CloseGuide();
+        if (options.IsOpen) options.Close();
+        else if (guide.activeSelf) CloseGuide();
         else if (difficultyPanel.activeSelf) Home(0);
     }
 
@@ -65,7 +77,7 @@ public class TitleManager : MonoBehaviour
         guide.SetActive(false);
         difficultyPanel.SetActive(false);
         home.SetActive(true);
-        menu.Show(selected, play, help, quit);
+        menu.Show(selected, play, help, optionsButton, quit);
     }
 
     // 既存のゲーム開始ボタンから呼ぶ。
@@ -100,15 +112,34 @@ public class TitleManager : MonoBehaviour
         home.SetActive(false);
         difficultyPanel.SetActive(false);
         guide.SetActive(true);
-        var value = settings.For(isGameStarting ? Selected.Value : Difficulty.Normal);
-        rules.text = $"契約を{value.contracts}回成功させるとゲームクリアです。";
-        contract.text = $"{value.interval}秒ごとに契約が行われます。ソウルがノルマに届かないとゲームオーバーです。\n" +
-            $"契約に成功するとノルマ分を支払い、残ったソウルの{settings.carry * 100:0.##}%を持ち越します。\n" +
-            $"さらにライフが1つ回復します。ライフの上限は{value.maxLives}です。\n" +
-            $"所持ソウルが{settings.recoveryLimit}未満のときは、{settings.recoveryPeriod:0.##}秒ごとに1ソウル回復します。\n" +
-            $"契約を{value.contracts}回成功させて生き延びましょう！";
+        UpdateGuide(settings.For(isGameStarting ? Selected.Value : Difficulty.Normal));
         close.GetComponentInChildren<TMP_Text>().text = isGameStarting ? "閉じて開始" : "閉じる";
         ShowPage(0, 1);
+    }
+
+    private void UpdateGuide(DifficultySettings value)
+    {
+        // 本編と同じプレイヤーPrefabから通常時の消費量と待ち時間を参照する。
+        var shooter = guidePlayer.GetComponent<PlayerShooter>();
+        rulesInterval.text = $"{value.interval}秒ごとに、定められた数のソウルを神に捧げます。";
+        rulesClear.text = $"{value.contracts}回の契約に成功する。";
+        bootsCost.text = $"◆ 聖靴　消費：{shooter.Boots.cost}ソウル／発";
+        rosaryCost.text = $"◆ ロザリオ　消費：{shooter.Rosary.cost}ソウル／発";
+        routeDelay.text = $"一度進路を変更すると、再使用まで{guidePlayer.DirectionDelay:0.##}秒かかります。";
+        gravityDelay.text = $"一度重力を変更すると、再使用まで{guidePlayer.Settings.gravityDelay:0.##}秒かかります。";
+
+        const string leftDown = "向かって左を下にする";
+        const string rightDown = "向かって右を下にする";
+        gravityQ.text = GameOptions.InvertQE ? rightDown : leftDown;
+        gravityE.text = GameOptions.InvertQE ? leftDown : rightDown;
+
+        contractCheck.text = $"{value.interval}秒ごとに、ソウルの所持量が確認されます。";
+        carryOver.text = $"- 残ったソウルの{settings.carry * 100:0.##}%を次の契約へ持ち越します。";
+        lifeLimit.text = $"- ライフが1つ回復します（最大{value.maxLives}つ）。";
+        string period = Mathf.Approximately(settings.recoveryPeriod, 1f)
+            ? "毎秒" : $"{settings.recoveryPeriod:0.##}秒ごとに";
+        recovery.text = $"所持ソウルが{settings.recoveryLimit}未満の場合、{period}1ソウルずつ自然回復します。";
+        contractGoal.text = $"{value.contracts}回の契約を果たし、遺跡を生き延びよう！";
     }
 
     private void ShowPage(int number, int selected)

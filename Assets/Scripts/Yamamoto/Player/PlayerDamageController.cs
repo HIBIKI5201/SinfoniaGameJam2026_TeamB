@@ -116,7 +116,7 @@ namespace Yamamoto.Player
             _unlock = Time.timeAsDouble + _inputLock;
             if (_locked)
             {
-                _movement.SetMovementLocked(true);
+                _movement.LockForDamage();
                 GetComponent<PlayerInputHandler>().RequireRelease();
             }
             if (hit.EnableKnockback) _movement.StartDamageImpulse(LastImpulse, _knockbackDecay);

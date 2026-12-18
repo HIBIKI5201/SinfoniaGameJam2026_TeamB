@@ -24,7 +24,7 @@ Shader "Yamamoto/DivineEye"
             float4 _Area, _Angles, _Warning, _Arrow, _Pulse, _DebugLines;
             float4 _Mist, _Border, _Red, _Gold;
             // 候補の寸法・不透明度、光輪の半径・線幅（1080p基準）
-            float4 _Options, _Halo;
+            float4 _Options, _Halo, _Outer, _Violet, _Plan;
             float _Recovery;
             float4 _Hero, _Damage, _HeroGold;
 
@@ -113,6 +113,19 @@ Shader "Yamamoto/DivineEye"
                 }
             }
 
+            void Ring(inout half4 result, float2 p, float2 shape, float4 tint, float recovery)
+            {
+                if (tint.a > 0 && shape.y > 0 && max(abs(p.x),abs(p.y)) < shape.x + 32)
+                {
+                    float d = abs(length(p) - shape.x);
+                    float ring = 1 - smoothstep(shape.y*.5, shape.y*.5 + 1, d);
+                    float glow = exp2(-d * .24);
+                    Over(result, tint.rgb * float3(.26,.13,.07), .58 * tint.a * saturate(shape.y*.5+3-d));
+                    Over(result, lerp(tint.rgb, 1, saturate(recovery)), tint.a *
+                        (.52 * ring + (.27 + recovery) * glow));
+                }
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 // 1080p換算の画面座標。現在・開始・完了の3矩形は中心を共有する。
@@ -171,15 +184,8 @@ Shader "Yamamoto/DivineEye"
                 float flash = _Pulse.x;
                 Over(result, _Gold.rgb, .6*_Pulse.y * exp2(-dot(p,p)*.00047));
 
-                if (_Halo.a > 0 && _Options.w > 0 && max(abs(p.x),abs(p.y)) < _Options.z + 32)
-                {
-                    float d = abs(length(p) - _Options.z);
-                    float ring = 1 - smoothstep(_Options.w*.5, _Options.w*.5 + 1, d);
-                    float glow = exp2(-d * .24);
-                    Over(result, _Halo.rgb * float3(.26,.13,.07), .58 * _Halo.a * saturate(_Options.w*.5+3-d));
-                    Over(result, lerp(_Halo.rgb, 1, saturate(_Recovery)), _Halo.a *
-                        (.52 * ring + (.27 + _Recovery) * glow));
-                }
+                Ring(result, p, _Options.zw, _Halo, _Recovery);
+                Ring(result, p, _Outer.xy, _Violet, _Outer.z);
                 if (_Options.y > 0 && max(abs(p.x),abs(p.y)) < _Arrow.z + _Options.x)
                 {
                     float2 side = float2(local.y,-local.x);
@@ -194,6 +200,14 @@ Shader "Yamamoto/DivineEye"
                 float head = Arrow(q,_Arrow.w);
                 Over(result, float3(.08,.04,.012), saturate(head+1.25) * (1-saturate(head)) * _Gold.a * .6);
                 Over(result, lerp(_Gold.rgb,1,.72*flash), _Gold.a * saturate(head));
+                if (dot(_Plan.zw,_Plan.zw) > .5)
+                {
+                    float2 v = p - _Plan.xy;
+                    float2 arrow = float2(dot(v,_Plan.zw), _Plan.z*v.y-_Plan.w*v.x);
+                    float a = Arrow((arrow - float2(48,0))/36,36);
+                    Over(result, float3(.11,.02,.19), saturate(a+2));
+                    Over(result, lerp(_Violet.rgb,1,.24), saturate(a));
+                }
                 return result;
             }
             ENDHLSL
