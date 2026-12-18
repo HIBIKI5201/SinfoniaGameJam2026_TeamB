@@ -52,6 +52,12 @@ namespace Yamamoto.Player
     [DisallowMultipleComponent]
     public sealed class PlayerInputHandler : MonoBehaviour
     {
+        [SerializeField]
+        private float _turnToReverseTime;
+
+        private float _pressTurnTime = 0;
+        private bool _isReversed = false;
+
         /// <summary>Player/MoveのIsPressingにだけ登録する。解放時の値は読まない。</summary>
         /// <param name="context">そのフレームのMoveのVector2値。</param>
         public void ObserveMove(InputEventContext context)
@@ -94,7 +100,7 @@ namespace Yamamoto.Player
                 if (keyboard == null) return new PlayerCommands(toggleEye: entering || leaving);
                 // 神の目の中で押し始めたキーだけを解放まで遮断する。
                 TrackKeys(keyboard);
-                return new PlayerCommands(quarterTurns: ReadTurn(keyboard), toggleEye: entering || leaving,
+                return new PlayerCommands(quarterTurns: ReadTurn(keyboard, false), toggleEye: entering || leaving,
                     screenDirection: ReadDirection(keyboard));
             }
             if (keyboard == null)
@@ -119,19 +125,49 @@ namespace Yamamoto.Player
             bool pressed = !_wasDown && ((!_blockW && w.wasPressedThisFrame) || (!_blockSpace && space.wasPressedThisFrame));
             bool held = down;
             _wasDown = down;
+
+            //ターンの長押し判定
+            if(keyboard.qKey.isPressed || keyboard.eKey.isPressed)
+            {
+                if(_pressTurnTime < _turnToReverseTime)
+                {
+                    _pressTurnTime += Time.deltaTime;
+                }
+            }
+            else if(_isReversed)
+            {
+                _pressTurnTime = 0;
+                _isReversed = false;
+            }
+
+            var turn = _isReversed ? 0 : ReadTurn(keyboard, _pressTurnTime >= _turnToReverseTime);
+            if(turn != 0)
+            {
+                _isReversed = true;
+            }
+
             return new PlayerCommands(
                 horizontal: Axis(left, right),
                 jump: grounded && pressed,
-                quarterTurns: rotating ? 0 : ReadTurn(keyboard),
+                quarterTurns: rotating ? 0 : turn,
                 bootsPressed: pressed, bootsHeld: held, pointer: pointer,
                 rosaryPressed: clicked && !_blockMouse, rosaryHeld: clicking && !_blockMouse,
                 shoot: !grounded && (pressed || held));
         }
 
-        // 押した瞬間だけを読み、通常時と神の目で同じ反転設定を使う。
-        private static int ReadTurn(Keyboard keyboard)
+        // 通常時と神の目で同じ反転設定を使う。
+        private static int ReadTurn(Keyboard keyboard, bool isReverse)
         {
-            int turns = Axis(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame);
+            int turns;
+            if(!isReverse)
+            {
+                turns = Axis(keyboard.qKey.wasReleasedThisFrame, keyboard.eKey.wasReleasedThisFrame);
+            }
+            else
+            {
+                turns = Axis(keyboard.qKey.isPressed, keyboard.eKey.isPressed) * 2;
+            }
+
             return GameOptions.InvertQE ? -turns : turns;
         }
 
