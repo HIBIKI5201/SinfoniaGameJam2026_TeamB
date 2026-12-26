@@ -56,11 +56,26 @@ public class EnemyData : MonoBehaviour
 
     public float SoulAmount => _soulAmount;
     public int SoulCount => _soulCount;
+    public float MaxHP => _initialHP;
+    public event System.Action Damaged;
+
+    public void ConfigureHP(float hp)
+    {
+        _initialHP = _currentHP = Mathf.Max(1f, hp);
+    }
+
     public float CurrentHP => _currentHP;
     public float CurrentPower => _currentPower;
     public float CurrentSpeed => _currentSpeed;
     public EnemyState CurrentEnemyState => _enemyState;
     public bool IsDead => _isDead;
+
+    /// <summary>生成・非表示とは区別し、撃破が確定したときだけ通知する。</summary>
+    internal static event System.Action<EnemyData> Died;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetListeners() => Died = null;
+
     /// <summary>テスト</summary>
     public float DamageTest => _damageTest;
 
@@ -79,6 +94,7 @@ public class EnemyData : MonoBehaviour
     }
 
     // ピース固有の配置はそのままに、生成インスタンスだけ総量で設定する。
+    public ComboManager Combo { get; set; }
     private int _totalReward = -1;
     public void ConfigureReward(int total, int count)
     {
@@ -149,6 +165,7 @@ public class EnemyData : MonoBehaviour
             killedNow = true;
             Death(combo);
         }
+        else Damaged?.Invoke();
         return true;
     }
 
@@ -162,14 +179,20 @@ public class EnemyData : MonoBehaviour
         {
             // 生成中に再入されても同じ敵の撃破報酬は1回。
             _isDead = true;
+            if (Combo)
+            {
+                Combo.SuccesCombo();
+                combo = Combo.Multiplier;
+            }
             if (SoulCount > 0 && SoulSpawner.Instance != null)
             {
                 if (_totalReward >= 0)
-                    SoulSpawner.Instance.SpawnReward(transform.position, Mathf.FloorToInt(_totalReward * combo), SoulCount);
+                    SoulSpawner.Instance.SpawnReward(transform.position, ComboManager.Reward(_totalReward, combo), SoulCount);
                 else
                     SoulSpawner.Instance.SpawnSoulsObjectPool(transform.position, ReturnSoulAmount(combo), SoulCount);
             }
             gameObject.SetActive(false);
+            Died?.Invoke(this);
         }
     }
 

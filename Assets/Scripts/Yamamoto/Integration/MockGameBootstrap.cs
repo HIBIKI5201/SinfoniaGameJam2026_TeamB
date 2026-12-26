@@ -27,6 +27,8 @@ namespace Yamamoto.Integration
         private GameBalanceSettings _session;
         private MapPopulation _population;
         private PlayerShooter _player;
+        private ComboManager _combo;
+        private PlayerDamageController _damage;
         public bool Ready { get; private set; }
         public int Excluded => _population?.Excluded ?? 0;
         public int Respawned => _population?.Respawned ?? 0;
@@ -74,6 +76,11 @@ namespace Yamamoto.Integration
             }
 
             _player = players[0];
+            _combo = _player.gameObject.AddComponent<ComboManager>();
+            _combo.Bind(_settings);
+            _damage = _player.GetComponent<PlayerDamageController>();
+            _damage.Damaged += BreakCombo;
+            _player.gameObject.AddComponent<ComboHud>().Bind(_combo);
             // 敵と宝箱はMapPopulation、操作と被弾は進行側で停止。物理は着地のため動かす。
             var gravity = _player.GetComponent<GravityController>();
             Vector2 center = station.GetComponentInParent<MapPiece>().transform.position;
@@ -81,7 +88,7 @@ namespace Yamamoto.Integration
             _lamp.Initialize(center, Vector2.right);
             _lamp.SetMoveSpeed(_settings.StartSpeed);
             _camera.Bind(_lamp, gravity);
-            _population = new MapPopulation(_map, spawn, _settings);
+            _population = new MapPopulation(_map, spawn, _settings, _player.transform, _game);
             _spawner.gameObject.SetActive(true);
             _spawner.Configure(_settings, _lamp.transform);
             _player.Bind(_souls, _camera.GetComponent<Camera>(), _lamp);
@@ -112,8 +119,15 @@ namespace Yamamoto.Integration
                 _lamp.SetMoveSpeed(Mathf.Min(_settings.scrollLimit, _lamp.MoveSpeed + _settings.scrollAcceleration * Time.deltaTime));
         }
 
+        private void BreakCombo(PlayerDamageInfo hit) => _combo.MissCombo();
+
         private void SetState(GameState state)
         {
+            if (state == GameState.Clear || state == GameState.GameOver)
+            {
+                _combo.MissCombo();
+                ResultData.RegisterScore();
+            }
             bool playing = state == GameState.Playing;
             _player.GetComponent<Rigidbody2D>().simulated = playing;
             _population.SetPlaying(playing);
@@ -159,6 +173,7 @@ namespace Yamamoto.Integration
             if (_player != null) _player.Fired -= TrackShot;
 #endif
             if (_session) Destroy(_session);
+            if (_damage) _damage.Damaged -= BreakCombo;
             if (_game != null) _game.OnStateChanged -= SetState;
             if (_contracts != null) _contracts.Paid -= OnPaid;
         }

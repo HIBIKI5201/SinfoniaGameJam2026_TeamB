@@ -47,6 +47,30 @@ namespace Yamamoto.AudioTools
         public bool CrossfadeBgm(AudioGroup group, float duration, bool loop = true) =>
             Change(group, loop, duration, GroupPlayback.Transition.Cross);
 
+        /// <summary> 現在の曲とサンプル位置をグループごとに記憶する。再生中の曲がなければfalse。 </summary>
+        public bool RememberBgmPosition() => GetPlayback(false)?.RememberMusic() == true;
+
+        /// <summary> 記憶した曲と位置から再生する。記憶がなければ通常の選曲で先頭から開始する。 </summary>
+        public bool ResumeBgm(AudioGroup group, bool loop = true) =>
+            Change(group, loop, 0f, GroupPlayback.Transition.Immediate, resume: true);
+
+        /// <summary> 旧曲を消してから記憶位置で再開する。旧曲がないときは指定秒数でフェードインする。 </summary>
+        public bool FadeResumeBgm(AudioGroup group, float duration, bool loop = true) =>
+            Change(group, loop, duration, GroupPlayback.Transition.Sequential, resume: true);
+
+        /// <summary> 旧曲を流しながら記憶位置で再開する。 </summary>
+        public bool CrossfadeResumeBgm(AudioGroup group, float duration, bool loop = true) =>
+            Change(group, loop, duration, GroupPlayback.Transition.Cross, resume: true);
+
+        /// <summary> 指定グループの記憶だけを消す。現在の演奏には影響しない。 </summary>
+        public void ClearBgmPosition(AudioGroup group)
+        {
+            if (group != null) GetPlayback(false)?.ClearPosition(group);
+        }
+
+        /// <summary> すべての曲の記憶を消す。 </summary>
+        public void ClearAllBgmPositions() => GetPlayback(false)?.ClearPositions();
+
         /// <summary>
         ///     出力設定にかかわらず、進行中の切り替えを含むすべてのBGMを停止する。
         /// </summary>
@@ -69,6 +93,41 @@ namespace Yamamoto.AudioTools
             if (!Application.isPlaying) return;
             GroupPlayback.Current?.StopEffects(group);
         }
+
+        /// <summary> 選んだSEを単曲ループする。同じグループの再要求では再生位置を維持する。 </summary>
+        public bool PlayLoopSe(AudioGroup group, float fadeInSeconds = 0f) =>
+            group != null && group.Category == AudioGroup.Kind.Se && float.IsFinite(fadeInSeconds) &&
+            GetPlayback(true)?.PlayEffect(group, -1, true, fadeInSeconds) == true;
+
+        /// <summary> 一回再生のSEを残し、指定グループのループだけを止める。 </summary>
+        public void StopLoopSe(AudioGroup group, float fadeOutSeconds = 0f)
+        {
+            if (group != null) GetPlayback(false)?.StopLoops(group, fadeOutSeconds);
+        }
+
+        /// <summary> フェードアウト中を含め、ループが存在するか調べる。 </summary>
+        public bool IsLoopSePlaying(AudioGroup group) =>
+            group != null && GetPlayback(false)?.HasLoop(group) == true;
+
+        /// <summary> 全グループのループだけを止める。 </summary>
+        public void StopAllLoopSe(float fadeOutSeconds = 0f) =>
+            GetPlayback(false)?.StopLoops(null, fadeOutSeconds);
+
+        /// <summary>
+        ///     同じIDの一時減衰を更新する。倍率は0～1で、BGMとSEごとに全IDの最小値を使う。
+        ///     シーン変更時には解除する。ユーザーのMixer音量は書き換えない。
+        /// </summary>
+        public bool SetDuck(string id, float bgm, float se, float fadeSeconds = 0f) =>
+            !string.IsNullOrWhiteSpace(id) && float.IsFinite(bgm) && float.IsFinite(se) &&
+            float.IsFinite(fadeSeconds) && GetPlayback(true)?.SetDuck(id, bgm, se, fadeSeconds) == true;
+
+        /// <summary> 指定したIDだけを解除する。登録がなければfalse。 </summary>
+        public bool RemoveDuck(string id, float fadeSeconds = 0f) =>
+            !string.IsNullOrWhiteSpace(id) && float.IsFinite(fadeSeconds) &&
+            GetPlayback(false)?.RemoveDuck(id, fadeSeconds) == true;
+
+        /// <summary> 一時減衰をすべて解除し、最新のユーザー音量に戻す。 </summary>
+        public void ClearAllDucks(float fadeSeconds = 0f) => GetPlayback(false)?.ClearDucks(fadeSeconds);
 
         /// <summary>
         ///     試聴する候補を指定して、採用設定を変更せずに再生する。
@@ -103,10 +162,11 @@ namespace Yamamoto.AudioTools
         /// <summary>
         ///     用途と参照を検査してからBGMの切替を委譲する。
         /// </summary>
-        private bool Change(AudioGroup group, bool loop, float duration, GroupPlayback.Transition transition, int index = -1)
+        private bool Change(AudioGroup group, bool loop, float duration, GroupPlayback.Transition transition,
+            int index = -1, bool resume = false)
         {
             return group != null && group.Category == AudioGroup.Kind.Bgm &&
-                GetPlayback(true)?.ChangeMusic(group, loop, duration, transition, index) == true;
+                GetPlayback(true)?.ChangeMusic(group, loop, duration, transition, index, resume) == true;
         }
 
         /// <summary>

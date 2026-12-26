@@ -51,6 +51,9 @@ namespace Yamamoto.Player
         public float LastStepHeight { get; private set; }
         public bool Recoiling => _recoil;
 
+        /// <summary>実際にジャンプしたときに通知する。引数は踏み切り時の接地状態。</summary>
+        internal event System.Action<bool> Jumped;
+
         private bool _damageLock;
 
         internal void LockForDamage()
@@ -120,7 +123,8 @@ namespace Yamamoto.Player
         {
             // 猶予ジャンプでは落下速度や聖靴の上昇速度を重ねない。横方向の慣性は維持。
             ResetHover();
-            if (!IsGrounded || _damageLock)
+            bool grounded = IsGrounded;
+            if (!grounded || _damageLock)
             {
                 if (_damageLock) _knockback = Axes.RightDirection * Vector2.Dot(Axes.RightDirection, _knockback);
                 Vector2 up = Axes.UpDirection;
@@ -133,6 +137,7 @@ namespace Yamamoto.Player
             _recoil = false;
             _airborneJump = true;
             _body.AddForce(Axes.UpDirection * _jumpImpulse, ForceMode2D.Impulse);
+            Jumped?.Invoke(grounded);
         }
 
         internal void ClearJumpInput()

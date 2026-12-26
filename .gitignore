@@ -77,3 +77,12 @@ crashlytics-build.properties
 # OS が作るファイル
 .DS_Store
 Thumbs.db
+
+# Cantera local setup. Keep the download instructions in Git.
+/Tools/CanteraRestore/Downloads/*
+!/Tools/CanteraRestore/Downloads/README.txt
+/Tools/CanteraRestore/Logs/
+/Tools/CanteraRestore/Backups/
+/Tools/CanteraRestore/Verification/
+/Tools/CanteraRestore/*.bak
+/Cantera_DevelopmentAssets_*.unitypackage.meta
