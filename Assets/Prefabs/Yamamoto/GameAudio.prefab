@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &5446211030145619209
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1000, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_Name
+      value: GameAudio
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1000, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6543995186085274730}
+  m_SourcePrefab: {fileID: 100100000, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+--- !u!1 &5446211030145619681 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1000, guid: eb66ae1d59a4d5e42800c55709b7bd9b, type: 3}
+  m_PrefabInstance: {fileID: 5446211030145619209}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6543995186085274730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5446211030145619681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4508d6d396ed855459424123f5544bfc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Integration.GameAudioController
+  _settings:
+    Crossfade: 0.5
+    EyeVolume: 0.7
+    PauseVolume: 0.4
+    DuckSeconds: 0.2
+    WarningSeconds: 10
+    StepDistance: 1.3
+    LandAirTime: 0.1
+    BootsFade: 0.06
+    Title: {fileID: 11400000, guid: 1d621698c2d439a4ba5f5bb483690986, type: 2}
+    Ruins: {fileID: 11400000, guid: 9b4d250a7bc73714a897ca5130d9e2e7, type: 2}
+    LastStand: {fileID: 11400000, guid: ea2af87b7a7ff9f43bff09d97e2cba1b, type: 2}
+    Result: {fileID: 11400000, guid: 6176dbc74d8819b41bb018bdbf421eed, type: 2}
+    Button: {fileID: 11400000, guid: d454961b390bf9f42bc737a8eab1831b, type: 2}
+    Walk: {fileID: 11400000, guid: 298499812b881eb4fa890f3c5a68fd1a, type: 2}
+    Jump: {fileID: 11400000, guid: 8837135a82e869243874ec52f5422557, type: 2}
+    Land: {fileID: 11400000, guid: 193c333466269b242ac0557783adc4ab, type: 2}
+    Boots: {fileID: 11400000, guid: 4bf8641195f222b418dba88507097f43, type: 2}
+    Rosary: {fileID: 11400000, guid: 7b4478356776db047bd3e8cbd3a47d8a, type: 2}
+    DivineEye: {fileID: 11400000, guid: b761557194c76d34b80eeafe228a6120, type: 2}
+    Route: {fileID: 11400000, guid: c9c3e1adcd89d3f44b03d04655c14a37, type: 2}
+    Damage: {fileID: 11400000, guid: fed4d11fe3efb234c8ce1a3750ab6f52, type: 2}
+    Voice: {fileID: 11400000, guid: 2e4a5fec03f65e04288cab52c86e81c9, type: 2}
+    Boost: {fileID: 11400000, guid: dcc48c412362fab4baca7228cc60cd7e, type: 2}
+    Death: {fileID: 11400000, guid: 9ef5e98e2ae1d8d4bbb54c108b3e8280, type: 2}
+    Miasma: {fileID: 11400000, guid: 667fbd31b3068524d9a341248a413cde, type: 2}
+    Clock: {fileID: 11400000, guid: e70094bdc6cea0c4c892858a39faa92c, type: 2}
+    Contract: {fileID: 11400000, guid: 68ac31e1e50ab774c9e0d9fd349f272d, type: 2}
+    EnemyDeath: {fileID: 11400000, guid: 7a24a4fad4833914e9f1b89f57bdac3d, type: 2}
+    SoulRelease: {fileID: 11400000, guid: 29224a0b6c2e5804086fa375bef582ec, type: 2}

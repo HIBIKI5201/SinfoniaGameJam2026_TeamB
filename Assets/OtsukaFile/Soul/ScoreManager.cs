@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class ScoreManager : MonoBehaviour
 {
+    public const int MaxScore = 99_999;
     public static ScoreManager Instance;
     /// <summary>
     /// 総スコア魂の総獲得量（読み取り専用）
@@ -45,7 +46,7 @@ public class ScoreManager : MonoBehaviour
     {
         // 端数は個々の魂でなく合計に対して処理する。
         _earned += amount;
-        _totalScore = Mathf.Clamp(Mathf.FloorToInt(_earned * _multiplier), 0, 9999);
+        _totalScore = Mathf.Clamp(Mathf.FloorToInt(_earned * _multiplier), 0, MaxScore);
     }
     /// <summary>
     /// スコアを0に初期化

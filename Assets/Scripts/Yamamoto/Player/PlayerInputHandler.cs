@@ -53,10 +53,10 @@ namespace Yamamoto.Player
     public sealed class PlayerInputHandler : MonoBehaviour
     {
         [SerializeField]
-        private float _turnToReverseTime;
+        private float _turnToReverseTime = 0.4f;
 
-        private float _pressTurnTime = 0;
-        private bool _isReversed = false;
+        private int _turnKey;
+        private double _turnStarted;
 
         /// <summary>Player/MoveのIsPressingにだけ登録する。解放時の値は読まない。</summary>
         /// <param name="context">そのフレームのMoveのVector2値。</param>
@@ -82,6 +82,7 @@ namespace Yamamoto.Player
 
             _readFrame = Time.frameCount;
             var keyboard = Keyboard.current;
+            if (keyboard == null || rotating) _turnKey = 0;
             var mouse = Mouse.current;
             Vector2 pointer = mouse != null ? mouse.position.ReadValue() : default;
             bool clicking = mouse != null && mouse.leftButton.isPressed;
@@ -96,11 +97,12 @@ namespace Yamamoto.Player
             bool entering = !eyeActive && !rotating && canStart && rightClick;
             if (eyeActive || entering)
             {
+                _turnKey = 0;
                 bool leaving = eyeActive && (mouse == null || !mouse.rightButton.isPressed);
                 if (keyboard == null) return new PlayerCommands(toggleEye: entering || leaving);
                 // 神の目の中で押し始めたキーだけを解放まで遮断する。
                 TrackKeys(keyboard);
-                return new PlayerCommands(quarterTurns: ReadTurn(keyboard, false), toggleEye: entering || leaving,
+                return new PlayerCommands(quarterTurns: TurnDirection(keyboard.qKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame), toggleEye: entering || leaving,
                     screenDirection: ReadDirection(keyboard));
             }
             if (keyboard == null)
@@ -126,49 +128,47 @@ namespace Yamamoto.Player
             bool held = down;
             _wasDown = down;
 
-            //ターンの長押し判定
-            if(keyboard.qKey.isPressed || keyboard.eKey.isPressed)
-            {
-                if(_pressTurnTime < _turnToReverseTime)
-                {
-                    _pressTurnTime += Time.deltaTime;
-                }
-            }
-            else if(_isReversed)
-            {
-                _pressTurnTime = 0;
-                _isReversed = false;
-            }
-
-            var turn = _isReversed ? 0 : ReadTurn(keyboard, _pressTurnTime >= _turnToReverseTime);
-            if(turn != 0)
-            {
-                _isReversed = true;
-            }
-
             return new PlayerCommands(
                 horizontal: Axis(left, right),
                 jump: grounded && pressed,
-                quarterTurns: rotating ? 0 : turn,
+                quarterTurns: rotating ? 0 : ReadTurn(keyboard),
                 bootsPressed: pressed, bootsHeld: held, pointer: pointer,
                 rosaryPressed: clicked && !_blockMouse, rosaryHeld: clicking && !_blockMouse,
                 shoot: !grounded && (pressed || held));
         }
 
-        // 通常時と神の目で同じ反転設定を使う。
-        private static int ReadTurn(Keyboard keyboard, bool isReverse)
+        // 通常時だけ短押しと長押しを区別。神の目では従来どおり押した瞬間に予約。
+        private int ReadTurn(Keyboard keyboard)
         {
-            int turns;
-            if(!isReverse)
+            var q = keyboard.qKey;
+            var e = keyboard.eKey;
+            if ((q.isPressed && e.isPressed) || (q.wasPressedThisFrame && e.wasPressedThisFrame))
             {
-                turns = Axis(keyboard.qKey.wasReleasedThisFrame, keyboard.eKey.wasReleasedThisFrame);
-            }
-            else
-            {
-                turns = Axis(keyboard.qKey.isPressed, keyboard.eKey.isPressed) * 2;
+                _turnKey = 0;
+                return 0;
             }
 
-            return GameOptions.InvertQE ? -turns : turns;
+            if (q.wasPressedThisFrame || e.wasPressedThisFrame)
+            {
+                _turnKey = TurnDirection(q.wasPressedThisFrame, e.wasPressedThisFrame);
+                _turnStarted = Time.timeAsDouble;
+            }
+            if (_turnKey == 0) return 0;
+
+            bool held = q.isPressed || e.isPressed;
+            bool reverse = (float)(Time.timeAsDouble - _turnStarted) >= _turnToReverseTime;
+            if (held && !reverse) return 0;
+
+            int step = _turnKey;
+            _turnKey = 0;
+            if (reverse) return step * 2;
+            return q.wasReleasedThisFrame || e.wasReleasedThisFrame ? step : 0;
+        }
+
+        private static int TurnDirection(bool q, bool e)
+        {
+            int step = Axis(q, e);
+            return GameOptions.InvertQE ? -step : step;
         }
 
         // 新しく押した方向だけを採用。完全に同じフレームなら A、D、W、S の順で優先。
@@ -193,6 +193,7 @@ namespace Yamamoto.Player
         // ポーズ前からの長押しは継続し、停止中に始めた操作だけを解除まで抑止する。
         internal void TrackPause()
         {
+            _turnKey = 0;
             var mouse = Mouse.current;
             if (mouse == null || !mouse.leftButton.isPressed) _blockMouse = false;
             else if (mouse.leftButton.wasPressedThisFrame) _blockMouse = true;
@@ -221,6 +222,7 @@ namespace Yamamoto.Player
 
         private void BlockHeldKeys(Keyboard keyboard)
         {
+            _turnKey = 0;
             _blockA = keyboard != null && keyboard.aKey.isPressed;
             _blockD = keyboard != null && keyboard.dKey.isPressed;
             _blockW = keyboard != null && keyboard.wKey.isPressed;

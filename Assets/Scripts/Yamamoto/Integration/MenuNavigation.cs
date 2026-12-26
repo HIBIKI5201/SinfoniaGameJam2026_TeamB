@@ -9,7 +9,11 @@ namespace Yamamoto.Integration
     [RequireComponent(typeof(EventSystem))]
     public sealed class MenuNavigation : MonoBehaviour
     {
+        internal event System.Action BackAccepted;
+        internal event System.Action Hidden;
+
         private EventSystem events;
+        private MenuButtonStyle style;
         private Selectable[] buttons;
         private int index;
         private int openedFrame;
@@ -24,13 +28,17 @@ namespace Yamamoto.Integration
 
         public void ShowControls(int first, params Selectable[] items)
         {
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) BackAccepted?.Invoke();
             buttons = items;
+            style ??= new MenuButtonStyle();
+            style.Apply(items);
             openedFrame = Time.frameCount;
             Select(first);
         }
 
         public void Hide()
         {
+            Hidden?.Invoke();
             buttons = null;
             events.SetSelectedGameObject(null);
         }
@@ -38,6 +46,7 @@ namespace Yamamoto.Integration
         private void Select(int target)
         {
             index = target;
+            style.HighlightCard(buttons[index]);
             events.SetSelectedGameObject(buttons[index].gameObject);
         }
 

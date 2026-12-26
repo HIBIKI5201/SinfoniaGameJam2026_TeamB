@@ -41,6 +41,13 @@ namespace Yamamoto.Integration
         public DifficultySettings normal = new DifficultySettings(1000, 1000, 50, 200, 1f, 1f);
         public DifficultySettings hard = new DifficultySettings(750, 1250, 40, 150, 1.25f, 1.5f);
 
+        [Header("コンボ")]
+        public bool comboEnabled = true;
+        [Min(0.1f)] public float comboSeconds = 5f;
+        [Min(0f)] public float comboStep = 0.1f;
+        [Min(1f)] public float comboMaxMultiplier = 3f;
+        [Range(1, 9999)] public int comboHudThreshold = 2;
+
         [Header("契約・再出現")]
         [Range(0, 1), Tooltip("支払い後の残額に掛けて切り捨て")] public float carry = 0.8f;
         public RespawnRule respawn = RespawnRule.Offscreen;

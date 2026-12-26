@@ -29,7 +29,20 @@ public class ResultUI : MonoBehaviour
         };
         scoreText.text = MenuNavigation.Summary(ResultData.Difficulty, ResultData.TotalScore,
             ResultData.ElapsedTime, ResultData.ContractSuccessCount, ResultData.RequiredContracts);
+        if (ResultData.Rank > 0) ShowRanking();
         menu.Show(0, retry, title);
+    }
+
+    private void ShowRanking()
+    {
+        // サマリー枠とボタンの間に既存の見出しと同じ書体で表示。
+        var label = Instantiate(resultTitle, resultTitle.transform.parent);
+        label.name = "RankingResult";
+        label.rectTransform.anchoredPosition = new Vector2(0, -188);
+        label.rectTransform.sizeDelta = new Vector2(812, 72);
+        label.fontSize = 36;
+        string record = ResultData.IsNewRecord ? "<b>NEW RECORD!</b>　　" : "";
+        label.text = $"{record}ランキング 第{ResultData.Rank}位";
     }
 
     private void Update()

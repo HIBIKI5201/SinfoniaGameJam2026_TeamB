@@ -14,6 +14,18 @@ public static class ResultData
     public static Yamamoto.Integration.Difficulty Difficulty;
     public static float ElapsedTime;
     public static int RequiredContracts;
+    public static int Rank { get; private set; }
+    public static bool IsNewRecord { get; private set; }
+    private static bool registered;
+
+    // 本編の終了通知で確定する。リザルトからは表示だけを行う。
+    public static void RegisterScore()
+    {
+        if (registered || (!IsClear && Reason == DefeatReason.None)) return;
+        registered = true;
+        Rank = Yamamoto.Integration.LocalRanking.Register(TotalScore, Difficulty, IsClear, out bool best);
+        IsNewRecord = best;
+    }
 
     // Domain Reloadを無効にした連続Playと、シーン再読み込みの両方に対応する。
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -29,5 +41,8 @@ public static class ResultData
         Difficulty = Yamamoto.Integration.Difficulty.Normal;
         ElapsedTime = 0;
         RequiredContracts = 0;
+        Rank = 0;
+        IsNewRecord = false;
+        registered = false;
     }
 }
