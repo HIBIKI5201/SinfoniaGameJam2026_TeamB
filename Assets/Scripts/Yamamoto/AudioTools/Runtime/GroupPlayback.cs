@@ -30,7 +30,12 @@ namespace Yamamoto.AudioTools
 
         private readonly List<Voice> _effects = new List<Voice>();
         private readonly Dictionary<AudioGroup, int> _previousEffects = new Dictionary<AudioGroup, int>();
-        private readonly Dictionary<AudioGroup, double> _nextEffectTime = new Dictionary<AudioGroup, double>();
+        private readonly Dictionary<AudioGroup, (double until, bool loop)> _nextEffectTime = new();
+        // 記憶と一時倍率は再生サービスの寿命に限定し、登録AssetやMixerには保存しない。
+        private readonly Dictionary<AudioGroup, (AudioClip clip, int sample)> _positions = new();
+        private readonly Dictionary<string, (float bgm, float se)> _ducks = new();
+        private Fade _bgmLevel = new Fade(1f);
+        private Fade _seLevel = new Fade(1f);
         private AudioMixerGroup _bgmOutput;
         private AudioMixerGroup _seOutput;
         private Voice _music;
@@ -71,12 +76,41 @@ namespace Yamamoto.AudioTools
         internal bool MatchesOutputs(AudioMixerGroup bgmOutput, AudioMixerGroup seOutput) =>
             _bgmOutput == bgmOutput && _seOutput == seOutput;
 
+        /// <summary> 順次フェードの開始待ちでは、まだ鳴っている旧曲を記憶する。 </summary>
+        internal bool RememberMusic()
+        {
+            Voice voice = _music != null && _music.Started ? _music : _outgoing;
+            if (voice == null || !voice.Group || !voice.Clip || !voice.Source.isPlaying) return false;
+            _positions[voice.Group] = (voice.Clip, voice.Source.timeSamples);
+            return true;
+        }
+
+        internal void ClearPosition(AudioGroup group) => _positions.Remove(group);
+        internal void ClearPositions() => _positions.Clear();
+
+        // 登録順が変わっても、同じクリップが残っていれば新しい位置のゲインを使う。
+        private int SelectMusic(AudioGroup group, bool resume, out int startSample)
+        {
+            startSample = 0;
+            if (resume && _positions.TryGetValue(group, out var position) && position.clip)
+            {
+                for (int i = 0; i < group.Count; i++)
+                {
+                    if (group.GetClip(i) != position.clip) continue;
+                    startSample = Mathf.Clamp(position.sample, 0, Mathf.Max(0, position.clip.samples - 1));
+                    return i;
+                }
+            }
+            return group.SelectNext(-1);
+        }
+
         /// <summary>
         ///     次の候補を検証し、現在のフェードを引き継いで切り替える。
         /// </summary>
-        internal bool ChangeMusic(AudioGroup group, bool repeat, float duration, Transition transition, int index)
+        internal bool ChangeMusic(AudioGroup group, bool repeat, float duration, Transition transition,
+            int index, bool resume = false)
         {
-            if (_music != null && (_music.Source.isPlaying || !_music.Started || AudioListener.pause) &&
+            if (!resume && _music != null && (_music.Source.isPlaying || !_music.Started || AudioListener.pause) &&
                 _music.Group == group && (index < 0 || _music.Clip == group.GetClip(index)))
             {
                 _repeat = repeat;
@@ -85,7 +119,8 @@ namespace Yamamoto.AudioTools
                 return true;
             }
 
-            int selected = index >= 0 ? index : group.SelectNext(-1);
+            int startSample = 0;
+            int selected = index >= 0 ? index : SelectMusic(group, resume, out startSample);
             if (selected < 0 || group.GetClip(selected) == null || !float.IsFinite(duration)) return false;
             if (_music != null && _music.Started && (_outgoing == null || _music.Weight >= _outgoing.Weight))
             {
@@ -103,6 +138,7 @@ namespace Yamamoto.AudioTools
             }
 
             _music = CreateVoice(group, selected);
+            _music.StartSample = startSample;
             _repeat = repeat;
             _auditionIndex = index;
             _transition = transition;
@@ -113,7 +149,8 @@ namespace Yamamoto.AudioTools
             {
                 Release(_outgoing);
                 _outgoing = null;
-                StartMusic(1f);
+                bool fadeIn = resume && transition != Transition.Immediate && _duration > 0f;
+                StartMusic(fadeIn ? 0f : 1f);
             }
             else if (transition == Transition.Cross)
             {
@@ -126,11 +163,28 @@ namespace Yamamoto.AudioTools
         /// <summary>
         ///     SEの受付条件を先に判定し、拒否した要求で選曲順を進めない。
         /// </summary>
-        internal bool PlayEffect(AudioGroup group, int index)
+        internal bool PlayEffect(AudioGroup group, int index, bool loop = false, float fadeIn = 0f)
         {
+            if (loop)
+            {
+                Voice current = FindLoop(group);
+                if (current != null)
+                {
+                    // 毎フレームの要求では再選曲も再始動もしない。停止途中なら今の倍率から戻す。
+                    if (current.LoopLevel.Target == 0f)
+                    {
+                        current.LoopLevel.Begin(1f, fadeIn);
+                        SetWeight(current, current.LoopLevel.Value);
+                    }
+                    return true;
+                }
+            }
+
             CollectEffects();
             double now = AudioSettings.dspTime;
-            if (_nextEffectTime.TryGetValue(group, out double next) && now < next) return false;
+            // 停止したループの再開だけは待たせない。単発を含む要求間では最短間隔を守る。
+            if (_nextEffectTime.TryGetValue(group, out var next) && now < next.until &&
+                !(loop && next.loop)) return false;
             int playing = 0;
             foreach (Voice voice in _effects)
             {
@@ -142,12 +196,46 @@ namespace Yamamoto.AudioTools
             int selected = index >= 0 ? index : group.SelectNext(previous);
             if (selected < 0 || group.GetClip(selected) == null) return false;
             Voice effect = CreateVoice(group, selected);
-            SetWeight(effect, 1f);
+            effect.IsLoop = loop;
+            effect.Source.loop = loop;
+            if (loop) effect.LoopLevel.Begin(1f, fadeIn);
+            SetWeight(effect, loop ? effect.LoopLevel.Value : 1f);
             effect.Source.Play();
             _effects.Add(effect);
             if (index < 0) _previousEffects[group] = selected;
-            _nextEffectTime[group] = now + group.MinInterval;
+            _nextEffectTime[group] = (now + group.MinInterval, loop);
             return true;
+        }
+
+        private Voice FindLoop(AudioGroup group)
+        {
+            foreach (Voice voice in _effects)
+            {
+                if (voice.IsLoop && voice.Group == group) return voice;
+            }
+            return null;
+        }
+
+        internal bool HasLoop(AudioGroup group) => FindLoop(group) != null;
+
+        /// <summary> ループだけを停止する。繰り返し停止を要求してもフェード終了を先延ばしにしない。 </summary>
+        internal void StopLoops(AudioGroup group, float seconds)
+        {
+            if (!float.IsFinite(seconds)) return;
+            for (int i = _effects.Count - 1; i >= 0; i--)
+            {
+                Voice voice = _effects[i];
+                if (!voice.IsLoop || (group != null && voice.Group != group)) continue;
+                if (seconds <= 0f || voice.Weight <= 0f)
+                {
+                    Release(voice);
+                    _effects.RemoveAt(i);
+                }
+                else if (voice.LoopLevel.Target != 0f)
+                {
+                    voice.LoopLevel.Begin(0f, seconds);
+                }
+            }
         }
 
         /// <summary>
@@ -193,6 +281,52 @@ namespace Yamamoto.AudioTools
         internal void SetMonitor(float level)
         {
             _monitor = Mathf.Clamp01(level);
+            RefreshLevels();
+        }
+
+        internal bool SetDuck(string id, float bgm, float se, float seconds)
+        {
+            var levels = (Mathf.Clamp01(bgm), Mathf.Clamp01(se));
+            if (_ducks.TryGetValue(id, out var previous) && previous == levels) return true;
+            _ducks[id] = levels;
+            UpdateTargets(seconds);
+            return true;
+        }
+
+        internal bool RemoveDuck(string id, float seconds)
+        {
+            if (!_ducks.Remove(id)) return false;
+            UpdateTargets(seconds);
+            return true;
+        }
+
+        internal void ClearDucks(float seconds)
+        {
+            if (!float.IsFinite(seconds)) return;
+            _ducks.Clear();
+            if (seconds <= 0f || _bgmLevel.Target != 1f) _bgmLevel.Begin(1f, seconds);
+            if (seconds <= 0f || _seLevel.Target != 1f) _seLevel.Begin(1f, seconds);
+            RefreshLevels();
+        }
+
+        // チャンネルごとに最小値を選び、目標が変わった側だけ補間を開始する。
+        private void UpdateTargets(float seconds)
+        {
+            float bgm = 1f;
+            float se = 1f;
+            foreach (var request in _ducks.Values)
+            {
+                bgm = Mathf.Min(bgm, request.bgm);
+                se = Mathf.Min(se, request.se);
+            }
+
+            if (bgm != _bgmLevel.Target) _bgmLevel.Begin(bgm, seconds);
+            if (se != _seLevel.Target) _seLevel.Begin(se, seconds);
+            RefreshLevels();
+        }
+
+        private void RefreshLevels()
+        {
             if (_music != null) SetWeight(_music, _music.Weight);
             if (_outgoing != null) SetWeight(_outgoing, _outgoing.Weight);
             foreach (Voice voice in _effects)
@@ -224,6 +358,10 @@ namespace Yamamoto.AudioTools
                 Release(effect);
                 _effects.RemoveAt(i);
             }
+
+            if (_positions.TryGetValue(group, out var saved) &&
+                (kind != AudioGroup.Kind.Bgm || FindPreviewIndex(clips, saved.clip) < 0))
+                _positions.Remove(group);
 
             AudioClip[] music = kind == AudioGroup.Kind.Bgm ? clips : null;
             if (_outgoing?.Group == group)
@@ -274,9 +412,15 @@ namespace Yamamoto.AudioTools
         private void Update()
         {
             if (AudioListener.pause) return;
+            double now = AudioSettings.dspTime;
+            bool bgmChanged = _bgmLevel.Step(now);
+            bool seChanged = _seLevel.Step(now);
+            if (bgmChanged || seChanged) RefreshLevels();
             CollectEffects();
             if (_music == null) return;
             if (_outgoing != null) AdvanceTransition();
+            else if (_music.Weight < 1f && _duration > 0f)
+                SetWeight(_music, Mathf.Clamp01((float)((AudioSettings.dspTime - _start) / _duration)));
             if (!_music.Started || _music.Source.isPlaying) return;
             if (!_repeat || _music.Group == null)
             {
@@ -300,6 +444,8 @@ namespace Yamamoto.AudioTools
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             StopMusic();
             StopEffects(null);
+            _positions.Clear();
+            _ducks.Clear();
             if (Current == this) Current = null;
         }
 
@@ -311,6 +457,7 @@ namespace Yamamoto.AudioTools
             StopEffects(null);
             _previousEffects.Clear();
             _nextEffectTime.Clear();
+            ClearDucks(0f);
         }
 
         /// <summary>
@@ -348,6 +495,12 @@ namespace Yamamoto.AudioTools
         {
             ConfigureLoop();
             SetWeight(_music, weight);
+            // 初回だけシークする。次曲や2周目以降は通常の選曲・ループに戻す。
+            if (_music.StartSample > 0)
+            {
+                _music.Source.timeSamples = _music.StartSample;
+                _music.StartSample = 0;
+            }
             _music.Source.Play();
             _music.Started = true;
         }
@@ -398,7 +551,8 @@ namespace Yamamoto.AudioTools
         private void SetWeight(Voice voice, float weight)
         {
             voice.Weight = weight;
-            voice.Source.volume = Mathf.Clamp(voice.Gain, 0f, 10f) * 0.1f * weight * _monitor;
+            float level = voice.Group.Category == AudioGroup.Kind.Bgm ? _bgmLevel.Value : _seLevel.Value;
+            voice.Source.volume = Mathf.Clamp(voice.Gain, 0f, 10f) * 0.1f * weight * _monitor * level;
         }
 
         /// <summary>
@@ -419,8 +573,13 @@ namespace Yamamoto.AudioTools
             if (AudioListener.pause) return;
             for (int i = _effects.Count - 1; i >= 0; i--)
             {
-                if (_effects[i].Source.isPlaying) continue;
-                Release(_effects[i]);
+                Voice voice = _effects[i];
+                if (voice.IsLoop && voice.LoopLevel.Step(AudioSettings.dspTime))
+                    SetWeight(voice, voice.LoopLevel.Value);
+
+                bool fadedOut = voice.IsLoop && voice.LoopLevel.Target == 0f && voice.Weight <= 0f;
+                if (!fadedOut && voice.Source.isPlaying) continue;
+                Release(voice);
                 _effects.RemoveAt(i);
             }
         }
@@ -435,6 +594,38 @@ namespace Yamamoto.AudioTools
             Destroy(voice.Source.gameObject);
         }
 
+        /// <summary> ゲームの時間倍率に依存せず、現在の倍率から目標まで線形補間する。 </summary>
+        private struct Fade
+        {
+            public float Value { get; private set; }
+            public float Target { get; private set; }
+            private float _from;
+            private float _seconds;
+            private double _start;
+
+            public Fade(float initial) : this()
+            {
+                Value = Target = initial;
+            }
+
+            public void Begin(float target, float seconds)
+            {
+                _from = Value;
+                Target = target;
+                _start = AudioSettings.dspTime;
+                _seconds = seconds;
+                if (seconds <= 0f) Value = target;
+            }
+
+            public bool Step(double now)
+            {
+                if (Value == Target) return false;
+                float t = (float)((now - _start) / _seconds);
+                Value = t >= 1f ? Target : Mathf.Lerp(_from, Target, t);
+                return true;
+            }
+        }
+
         /// <summary>
         ///     再生位置に関係するSourceと、個別ゲイン・フェード倍率を保持する。
         /// </summary>
@@ -446,6 +637,9 @@ namespace Yamamoto.AudioTools
             public float Gain;
             public float Weight;
             public bool Started;
+            public int StartSample;
+            public bool IsLoop;
+            public Fade LoopLevel;
             public int Index;
 
             /// <summary>

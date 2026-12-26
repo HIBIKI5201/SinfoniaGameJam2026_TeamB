@@ -27,6 +27,7 @@ Shader "Yamamoto/DivineEye"
             float4 _Options, _Halo, _Outer, _Violet, _Plan;
             float _Recovery;
             float4 _Hero, _Damage, _HeroGold;
+            float4 _EdgeFog, _EdgeOpacity, _EdgeWave;
 
             float Arrow(float2 q, float size)
             {
@@ -126,6 +127,30 @@ Shader "Yamamoto/DivineEye"
                 }
             }
 
+            // 画面端だけで、周期の異なる波を重ねて霧の幅と濃さを揺らす。
+            void EdgeFog(inout half4 result, float2 uv, float2 p)
+            {
+                float2 margin = min(uv, 1 - uv);
+                if (min(margin.x, margin.y) >= _EdgeFog.a) return;
+
+                float t = _EdgeWave.x;
+                float drift = sin(.022*p.x + .015*p.y + t + 1.35*sin(.009*p.x - .018*p.y - .7*t));
+                float cloud = cos(.010*p.x - .021*p.y + .48*t + drift);
+                float ripple = sin(.051*p.x + .039*p.y - 1.19*t + 1.24*cloud);
+                float wave = .5*cloud + .31*drift + .19*ripple;
+                float density = 1 - .5*_EdgeWave.y*(1 - wave);
+                float width = max(.0001, _EdgeFog.a*density);
+                float2 opacity = float2(uv.x < .5 ? _EdgeOpacity.x : _EdgeOpacity.y,
+                                        uv.y < .5 ? _EdgeOpacity.z : _EdgeOpacity.w);
+                opacity *= 1 - smoothstep(0, width, margin);
+
+                // 四隅では両辺を反映し、聖女の近くだけ薄くして顔と足元を見せる。
+                float alpha = max(opacity.x, opacity.y) + .25*min(opacity.x, opacity.y);
+                float clear = smoothstep(28, 106, length(p - _Hero.xy));
+                alpha = min(alpha, _EdgeWave.z) * density * lerp(.59, 1, clear);
+                Over(result, _EdgeFog.rgb, alpha);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 // 1080p換算の画面座標。現在・開始・完了の3矩形は中心を共有する。
@@ -135,6 +160,7 @@ Shader "Yamamoto/DivineEye"
                 float previous = Box(Turn(p, _Angles.xy), bounds);
                 float edge = min(previous, current);
                 half4 result = 0;
+                EdgeFog(result, i.uv, p);
                 // 瘴気の境界・進路表示をこの上から描く。警告タイマーは共有しない。
                 if (_Hero.w > 0 || _Damage.y > 0 || _Damage.w > 0)
                 {

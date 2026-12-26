@@ -5,6 +5,10 @@ using UnityEngine;
 public class SoulSpawner : MonoBehaviour
 {
     public static SoulSpawner Instance;
+
+    /// <summary>1個以上の魂を生成できたとき、まとめて1回だけ通知する。</summary>
+    internal event System.Action BatchReleased;
+
     [SerializeField,Header("生成する魂")]GameObject _soul;
     [SerializeField,Header("生成する魂（オブジェクトプール版）")]GameObject[] _soulPool;
     [SerializeField,Header("ランタン")]Transform _lantan;
@@ -66,8 +70,12 @@ public class SoulSpawner : MonoBehaviour
     public void SpawnReward(Vector2 point, int total, int count)
     {
         if (total <= 0 || count <= 0) return;
+        bool released = false;
         for (int i = 0; i < count; i++)
-            SpawnSoulObjectPool(point, total / count + (i < total % count ? 1 : 0));
+        {
+            if (TrySpawnFromPool(point, total / count + (i < total % count ? 1 : 0))) released = true;
+        }
+        if (released) BatchReleased?.Invoke();
     }
 
     private void OnDestroy()
@@ -111,6 +119,7 @@ public class SoulSpawner : MonoBehaviour
         obj.GetComponent<SoulMovement>()?.Initialize(_absorption);
         //魂のSoulMovementコンポーネントを取得し、取得魂量を指定する
         obj.GetComponent<Soul>()?.Initialize(getSoulAmount);
+        BatchReleased?.Invoke();
     }
     /// <summary>
     /// 魂を生成し、移動してほしい位置と、生成した魂の取得魂量を指定する(オブジェクトプール版)
@@ -118,6 +127,11 @@ public class SoulSpawner : MonoBehaviour
     /// <param name="position">生成位置</param>
     /// <param name="amount">取得魂量</param>
     public void SpawnSoulObjectPool(Vector2 position, int amount)
+    {
+        if (TrySpawnFromPool(position, amount)) BatchReleased?.Invoke();
+    }
+
+    private bool TrySpawnFromPool(Vector2 position, int amount)
     {
         // 同じフレームの複数撃破では、回収前に次の5個が必要になる。
         _soulPool ??= System.Array.Empty<GameObject>();
@@ -134,7 +148,7 @@ public class SoulSpawner : MonoBehaviour
             if (template == null)
             {
                 Debug.LogError("魂の生成元が未設定です。", this);
-                return;
+                return false;
             }
             obj = Instantiate(template, transform);
             if (_used == _soulPool.Length)
@@ -160,6 +174,7 @@ public class SoulSpawner : MonoBehaviour
         else smm.SetRandomFloating();
         //魂のSoulMovementコンポーネントを取得し、取得魂量を指定する
         obj.GetComponent<Soul>()?.Initialize(amount);
+        return true;
     }
 
     /// <summary>
@@ -170,9 +185,11 @@ public class SoulSpawner : MonoBehaviour
     /// <param name="soulCount">生成する魂の数</param>
     public void SpawnSoulsObjectPool(Vector2 position, int amount, int soulCount)
     {
+        bool released = false;
         for (int i = 0; i < soulCount; i++)
         {
-            SpawnSoulObjectPool(position, amount);
+            if (TrySpawnFromPool(position, amount)) released = true;
         }
+        if (released) BatchReleased?.Invoke();
     }
 }

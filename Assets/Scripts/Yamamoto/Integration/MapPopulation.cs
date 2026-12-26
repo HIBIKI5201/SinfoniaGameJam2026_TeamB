@@ -27,9 +27,10 @@ namespace Yamamoto.Integration
         public int Opened => System.Linq.Enumerable.Count(_chests, c => c.IsOpened);
 #endif
 
-        public MapPopulation(MapGenerator map, Vector2 start, GameBalanceSettings settings)
+        public MapPopulation(MapGenerator map, Vector2 start, GameBalanceSettings settings, Transform player, GameManager game)
         {
             _settings = settings;
+            var combo = player.GetComponent<ComboManager>();
             foreach (var enemy in map.GetComponentsInChildren<EnemyData>())
             {
                 if (Vector2.Distance(start, enemy.transform.position) < settings.safeRadius)
@@ -49,14 +50,35 @@ namespace Yamamoto.Integration
                     speed = enemy.CurrentSpeed,
                     flip = enemy.GetComponent<SpriteRenderer>().flipX
                 });
+                enemy.Combo = combo;
                 enemy.ConfigureReward(settings.Current.enemyReward, settings.enemyDrops);
             }
+            ConfigureCrows(player, game);
             foreach (var chest in map.GetComponentsInChildren<Chest>())
             {
+                chest.Combo = combo;
                 chest.ConfigureReward(settings.Current.chestReward, settings.chestDrops);
                 _chests.Add(chest);
             }
             SetPlaying(false);
+        }
+
+        // 安全圏を除いた配置から、重複なく必要数だけ抽選する。
+        private void ConfigureCrows(Transform player, GameManager game)
+        {
+            var cfg = Resources.Load<CrowSettings>("CrowSettings");
+            if (!cfg || !cfg.template || !cfg.template.bulletPrefab || !cfg.visual || cfg.ratio <= 0f) return;
+            var hp = cfg.template.GetComponent<EnemyData>().MaxHP;
+            int remaining = Mathf.RoundToInt(_entries.Count * Mathf.Clamp01(cfg.ratio));
+            for (int i = 0; i < _entries.Count && remaining > 0; i++)
+            {
+                if (Random.Range(0, _entries.Count - i) >= remaining) continue;
+                remaining--;
+                var enemy = _entries[i].enemy;
+                enemy.ConfigureHP(hp);
+                enemy.gameObject.AddComponent<EnemyShooting>().Configure(cfg.template.bulletPrefab, player, game, cfg.template);
+                enemy.gameObject.AddComponent<CrowVisual>().Configure(cfg.visual, cfg.damaged, cfg.death, cfg.say);
+            }
         }
 
         public void SetPlaying(bool playing)

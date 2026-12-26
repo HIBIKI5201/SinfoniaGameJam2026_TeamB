@@ -22,6 +22,8 @@ namespace Yamamoto.Player
         public HolyBootsSettings Boots => _boots;
         public float Charge => _focus.Progress;
         public bool Charging => _focus.Charging;
+        /// <summary>初弾成立後、聖靴の射撃を継続している間だけ有効。</summary>
+        internal bool FiringBoots => _feet.Repeating && _input.BootsHeld && !_grounded;
         public bool Ended { get; private set; }
         public int Capacity => _pool.Count;
         public IReadOnlyList<SoulShot> ActiveShots => _active;
@@ -202,7 +204,7 @@ namespace Yamamoto.Player
                 if (Ended) return;
                 _focus.Complete(now, success, _rosary.chargeSeconds);
             }
-            _effects.Tick(Charging ? Charge : 0f, _feet.Repeating && _input.BootsHeld && !_grounded, _boots.circleWidth);
+            _effects.Tick(Charging ? Charge : 0f, FiringBoots, _boots.circleWidth);
             if (_reticle != null)
                 _reticle.Show(pointer, _rosary.cursorPixels, Charge, _souls.CurrentSoul < _rosary.cost);
         }

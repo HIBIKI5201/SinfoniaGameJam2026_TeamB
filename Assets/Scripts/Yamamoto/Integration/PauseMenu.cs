@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -22,9 +23,12 @@ namespace Yamamoto.Integration
 
         private bool resumeRequested, leaving;
         private float previousSpeed;
+        private TMP_Text liveScore;
+        private int displayedScore = -1;
 
         private void Start()
         {
+            CreateScoreDisplay();
             resume.onClick.AddListener(() => resumeRequested = true);
             title.onClick.AddListener(ReturnToTitle);
             optionsButton.onClick.AddListener(() =>
@@ -38,8 +42,38 @@ namespace Yamamoto.Integration
             });
         }
 
+        // 既存のHUDと共に表示・非表示にする。所持ソウルと別に総合スコアを表示。
+        private void CreateScoreDisplay()
+        {
+            Transform root = hud.transform;
+            var panel = root.Find("LifeText Panel") as RectTransform;
+            var text = root.Find("Soul Text");
+            if (!panel || !text || !text.TryGetComponent(out TMP_Text template)) return;
+
+            var background = Instantiate(panel, root);
+            background.name = "LiveScore Panel";
+            background.anchoredPosition = new Vector2(440, -78);
+            liveScore = Instantiate(template, root);
+            liveScore.name = "LiveScore";
+            var rect = liveScore.rectTransform;
+            rect.anchorMin = rect.anchorMax = background.anchorMin;
+            rect.anchoredPosition = background.anchoredPosition;
+            rect.sizeDelta = new Vector2(245, 105);
+            RefreshScore();
+        }
+
+        private void RefreshScore()
+        {
+            if (!liveScore || !ScoreManager.Instance) return;
+            int current = ScoreManager.Instance.TotalScore;
+            if (current == displayedScore) return;
+            displayedScore = current;
+            liveScore.text = $"総合スコア\n{current:#,0}";
+        }
+
         private void LateUpdate()
         {
+            RefreshScore();
             if (leaving || game.CurrentState != GameState.Playing ||
                 SceneManager.GetActiveScene() != gameObject.scene) return;
             if (!resumeRequested && Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;

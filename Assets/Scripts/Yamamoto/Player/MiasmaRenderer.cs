@@ -29,7 +29,7 @@ namespace Yamamoto.Player
         private GravityController _gravity;
         private BoxCollider2D _player;
         private PlayerDamageVfx _damage;
-        private float _confirmed, _blink, _flow, _emission;
+        private float _confirmed, _blink, _flow, _edgeFlow, _emission;
         private uint _sequence;
 
         private void Awake()
@@ -128,7 +128,7 @@ namespace Yamamoto.Player
         {
             if (_panel != null) _panel.enabled = false;
             ClearLights();
-            _blink = _confirmed = _flow = 0;
+            _blink = _confirmed = _flow = _edgeFlow = 0;
             _sequence = 0;
             _aura?.Clear();
             _outer?.Clear();
@@ -193,6 +193,29 @@ namespace Yamamoto.Player
             _material.SetVector(property, new Vector4(color.r, color.g, color.b, amount));
         }
 
+        // 危険警告とは別に、回転後の画面基準の距離だけで各辺の濃さを決める。
+        private void DrawEdgeFog(SafeArea area, float dt)
+        {
+            if (!_mist.edgeFogEnabled || _eye.IsDivineEyeActive || _view.Zoom > 1f)
+            {
+                _material.SetVector("_EdgeOpacity", Vector4.zero);
+                _material.SetVector("_EdgeFog", Vector4.zero);
+                return;
+            }
+
+            float range = Mathf.Max(0.01f, _mist.edgeFogApproach);
+            float x = area.Width * range, y = area.Height * range;
+            float normal = _mist.edgeFogOpacity;
+            float peak = Mathf.Max(normal, _mist.edgeFogMaxOpacity);
+            Vector4 d = _detector.Distances; // 左・右・下・上
+            _material.SetVector("_EdgeOpacity", new Vector4(
+                Mathf.SmoothStep(peak, normal, d.x / x), Mathf.SmoothStep(peak, normal, d.y / x),
+                Mathf.SmoothStep(peak, normal, d.z / y), Mathf.SmoothStep(peak, normal, d.w / y)));
+            _edgeFlow += dt * _mist.edgeFogSpeed;
+            _material.SetVector("_EdgeWave", new Vector4(_edgeFlow, _mist.edgeFogStrength, peak, 0));
+            SetTint("_EdgeFog", _mist.edgeFogColor, _mist.edgeFogWidth);
+        }
+
         private void LateUpdate()
         {
             if (!_detector.Running || _eye == null || _lamp == null || !_lamp.IsInitialized)
@@ -223,6 +246,7 @@ namespace Yamamoto.Player
             Vector2 previous = Axis(area.RotationAngle - frame.Previous.RotationAngle);
             Vector2 target = Axis(area.RotationAngle - frame.Target.RotationAngle);
             Warning = Strength(frame);
+            DrawEdgeFog(area, dt);
             var axes = _view.ScreenAxes;
             var dir = _lamp.MoveDirection;
             // 金は確定後の画面方向、紫は今見ている地形に対する重力の向き。

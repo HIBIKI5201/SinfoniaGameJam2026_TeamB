@@ -1,123 +1,74 @@
 using UnityEngine;
-using static EnemyData;
+using Yamamoto.Integration;
 
+/// <summary>プレイごとの連続撃破数と、魂の生成時に確定する倍率を管理する。</summary>
 public class ComboManager : MonoBehaviour
 {
-    /// <summary>
-    /// コンボ数を保持します。
-    /// </summary>
-    [SerializeField, Header("コンボ数")]
-    private int _comboCount = 0;
-    /// <summary>
-    /// コンボ加算倍率。   
-    /// </summary>
-    [SerializeField, Header("コンボ加算倍率")]
-    private float _comboAddPiler = 0f;
-    /// <summary>
-    /// コンボタイマーを保持します。
-    /// </summary>
-    [SerializeField, Header("コンボタイマー")]
-    private float _comboTimer = 0f;
-    /// <summary>
-    /// コンボが継続可能な最大時間。
-    /// </summary>
-    [SerializeField, Header("コンボ制限時間")]
-    private float _comboMaxTimer;
-
-    private bool _isComboActive = false;
+    [SerializeField, Header("コンボ数")] private int _comboCount;
+    [SerializeField, Header("倍率の上昇幅")] private float _comboAddPiler = 0.1f;
+    [SerializeField, Header("コンボ制限時間")] private float _comboMaxTimer = 5f;
+    private GameBalanceSettings _settings;
+    private double _lastKill;
 
     public int ComboCount => _comboCount;
     public float ComboAddPiler => _comboAddPiler;
-    public float ComboTimer => _comboTimer;
     public float ComboMaxTimer => _comboMaxTimer;
-
-    private void Update()
+    public float ComboTimer => _comboCount == 0 ? 0f : Mathf.Max(0f, (float)(Time.timeAsDouble - _lastKill));
+    public int HudThreshold => _settings ? Mathf.Clamp(_settings.comboHudThreshold, 1, 9999) : 2;
+    private bool Available => !_settings || _settings.comboEnabled;
+    public float Multiplier
     {
-        UpdateComboTimer();
-    }
-
-    /// <summary>
-    /// コンボ数を加算するメソッド
-    /// </summary>
-    /// <param name="comboCountAdd"></param>
-    public void AddComboCount(int comboCountAdd)
-    {
-        if(!_isComboActive)
+        get
         {
-            _isComboActive = true;
+            // 物理イベントがこのフレームのUpdateより先に届く場合も期限を確認する。
+            UpdateComboTimer();
+            float max = _settings ? Mathf.Max(1f, _settings.comboMaxMultiplier) : 3f;
+            return Mathf.Min(max, 1f + Mathf.Max(0, _comboCount - 1) * _comboAddPiler);
         }
-        _comboCount = Mathf.Clamp(_comboCount + comboCountAdd, 0, 9999);
     }
 
-    /// <summary>
-    /// 初期化
-    /// </summary>
-    public void Initialize()
+    public void Bind(GameBalanceSettings settings)
     {
-        _comboCount = 0;
+        _settings = settings;
+        _comboMaxTimer = Mathf.Max(0.1f, settings.comboSeconds);
+        _comboAddPiler = Mathf.Max(0f, settings.comboStep);
+        Initialize();
     }
 
-    /// <summary>
-    /// コンボ倍率追加
-    /// </summary>
-    /// <param name="addPiler"></param>
-    public void AddComboPiler(float addPiler)
-    {
-        _comboAddPiler += addPiler;
-    }
+    private void Update() => UpdateComboTimer();
+    public void Initialize() => MissCombo();
+    public void AddComboCount(int comboCountAdd) => SetComboCount(_comboCount + comboCountAdd);
+    public void AddComboPiler(float addPiler) => SetComboAddPiler(_comboAddPiler + addPiler);
+    public void ComboTimeReset() => _lastKill = Time.timeAsDouble;
 
-    /// <summary>
-    /// コンボ制限時間のリセット
-    /// </summary>
-    public void ComboTimeReset()
-    {
-        _comboTimer = 0f;
-    }
-
-    /// <summary>
-    /// コンボ成功時の処理
-    /// </summary>
-    /// <param name="comboCountAdd">追加コンボ数(基本１)</param>
     public void SuccesCombo(int comboCountAdd = 1)
     {
+        UpdateComboTimer();
+        if (!Available) return;
         AddComboCount(comboCountAdd);
         ComboTimeReset();
-        Debug.Log($"コンボ数：{_comboCount}");
     }
 
-    /// <summary>
-    ///コンボ制限時間の更新
-    /// </summary>
     public void UpdateComboTimer()
     {
-        Debug.Log($"タイマー: {_comboTimer}");
-        if (_comboTimer < _comboMaxTimer && _isComboActive)
-        {
-            _comboTimer += Time.deltaTime;
-            Debug.Log($"{_comboTimer}");
-        }
+        if (_comboCount > 0 && (!Available || ComboTimer >= _comboMaxTimer)) MissCombo();
     }
 
-    /// <summary>
-    /// コンボのタイムアウト時の処理
-    /// </summary>
     public void MissCombo()
     {
-        _isComboActive = false;
         _comboCount = 0;
+        ComboTimeReset();
     }
 
-    //セッター
     public void SetComboCount(int comboCount)
     {
-        _comboCount = comboCount;
+        if (_comboCount == 0) ComboTimeReset();
+        _comboCount = Available ? Mathf.Clamp(comboCount, 0, 9999) : 0;
     }
-    public void SetComboAddPiler(float comboAddPiler)
-    {
-        _comboAddPiler = comboAddPiler;
-    }
-    public void SetComboTimer(float comboTimer)
-    {
-        _comboTimer = comboTimer;
-    }
+
+    public void SetComboAddPiler(float comboAddPiler) => _comboAddPiler = Mathf.Max(0f, comboAddPiler);
+    public void SetComboTimer(float comboTimer) => _lastKill = Time.timeAsDouble - Mathf.Max(0f, comboTimer);
+
+    // 小数点以下の切り捨てを保ち、倍率が浮動小数点の誤差で僅かに小さくなるのを防ぐ。
+    public static int Reward(int total, float multiplier) => (int)(total * (decimal)multiplier);
 }

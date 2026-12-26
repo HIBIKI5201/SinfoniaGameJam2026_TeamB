@@ -170,7 +170,13 @@ public class TitleManager : MonoBehaviour
     private void Quit()
     {
 #if !UNITY_EDITOR
-        Application.Quit();
+        // 同じクリックの決定音が出力されてから終了する。
+        if (!IsInvoking(nameof(ExitGame))) Invoke(nameof(ExitGame), 0.2f);
 #endif
+    }
+
+    private void ExitGame()
+    {
+        Application.Quit();
     }
 }
