@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca8889346de026b458ab5fdcf605974e, type: 3}
+  m_Name: Trial1_Meeting
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Dialogue.DialogueScript
+  automatic: 0
+  holdSeconds: 2.5
+  commaPause: 0.08
+  stopPause: 0.18
+  lines:
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u9854\u3092\u4E0A\u3052\u3088\u3002\u6C5D\u306E\u7948\u308A\u306F\u3001\u6211\u306B\u5C4A\u3044\u3066\u304A\u308B\u3002"
+    speed: 1
+    delay: 0.2
+    motion: 0
+    condition: 
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u8CB4\u69D8\u3001\u7A74\u306B\u843D\u3061\u305F\u306A\uFF1F"
+    speed: 1
+    delay: 0.2
+    motion: 0
+    condition: fell
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u6211\u306E\u52A0\u8B77\u304C\u7121\u3051\u308C\u3070\u6B7B\u3093\u3067\u304A\u3063\u305F\u305E"
+    speed: 1
+    delay: 0.2
+    motion: 0
+    condition: fell
+  - speaker: {fileID: 11400000, guid: aaecf9bb6b255ec4aa8497a58d7af7d6, type: 2}
+    text: "\u2026\u2026\u795E\u69D8\uFF1F\u3000\u672C\u5F53\u306B\u3001\u79C1\u306E\u58F0\u304C\u2026\u2026\uFF1F"
+    speed: 1
+    delay: 0.3
+    motion: 2
+    condition: 
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u6BCE\u671D\u3001\u8FF7\u3048\u308B\u9B42\u306B\u6551\u3044\u3092\u3001\u3068\u7948\u3063\u3066\u304A\u3063\u305F\u306A\u3002"
+    speed: 1
+    delay: 0
+    motion: 0
+    condition: 
+  - speaker: {fileID: 11400000, guid: aaecf9bb6b255ec4aa8497a58d7af7d6, type: 2}
+    text: "\u306F\u3044\u3002\u3069\u3046\u304B\u3001\u7634\u6C17\u305F\u3060\u3088\u3046\u907A\u8DE1\u3092\n\u5F77\u5FA8\u3046\u65B9\u3005\u306B\u5B89\u3089\u304E\u3092\u3068\u3002"
+    speed: 1
+    delay: 0
+    motion: 0
+    condition: 
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u306A\u3089\u3070\u5C0E\u59EB\u3068\u306A\u308A\u3066\u3001\n\u6C5D\u306E\u624B\u3067\u5F7C\u3089\u3092\u5C0E\u3044\u3066\u307F\u305B\u3088\u3002"
+    speed: 1
+    delay: 0
+    motion: 0
+    condition: 
+  - speaker: {fileID: 11400000, guid: aaecf9bb6b255ec4aa8497a58d7af7d6, type: 2}
+    text: "\u79C1\u304C\u2026\u2026\u3002\n\u306F\u3044\u3001\u8B39\u3093\u3067\u304A\u53D7\u3051\u3044\u305F\u3057\u307E\u3059\u3002"
+    speed: 1
+    delay: 0.2
+    motion: 1
+    condition: 
+  - speaker: {fileID: 11400000, guid: 2faeeade720e0974cbc3c3f6d787e269, type: 2}
+    text: "\u305D\u308C\u3067\u306F\u305D\u306E\u8CC7\u683C\u3092\u8A3C\u660E\u305B\u3088\u3002\n\u3053\u306E\u795E\u5177\u3092\u6C5D\u306B\u6388\u3051\u3088\u3046\u3002"
+    speed: 1
+    delay: 0
+    motion: 0
+    condition: 
