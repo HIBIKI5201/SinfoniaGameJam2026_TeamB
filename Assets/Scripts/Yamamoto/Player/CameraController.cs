@@ -107,7 +107,7 @@ namespace Yamamoto.Player
         private void LateUpdate()
         {
             FitViewport();
-            if (IsZooming && (_eye != null ? _eye.CanOperate : Time.timeScale > 0f))
+            if (IsZooming && (_eye != null ? _eye.ViewMoves : Time.timeScale > 0f))
             {
                 _elapsed = Mathf.Min(_duration, _elapsed + Time.unscaledDeltaTime);
                 if (_elapsed + 0.00001f >= _duration) _elapsed = _duration;

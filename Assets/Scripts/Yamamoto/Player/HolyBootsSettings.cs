@@ -16,6 +16,10 @@ namespace Yamamoto.Player
         [Min(0)] public float repeatImpulse = 8f;
         [Min(0)] public float minimumUp = 5.4f;
         [Min(0)] public float maximumUp = 5.748f;
+        [Header("空中で押し始めた直後の上昇（上のminimumUp・maximumUpへ徐々に近づける）")]
+        [Min(0), Tooltip("初弾の最低上昇速度。約1.77で次弾までほぼ同じ高さに戻る")] public float firstMinimumUp = 1.8f;
+        [Min(0), Tooltip("初弾で加速できる上限。既にこれより速く上昇中なら速度を変えない")] public float firstMaximumUp = 2.4f;
+        [Min(0), Tooltip("初弾から通常の連射の強さになるまでの秒数。0なら2発目から通常の強さ")] public float rampSeconds = 0.3f;
         [Min(0)] public float circleWidth = 1.5f;
         public GameObject projectile;
     }

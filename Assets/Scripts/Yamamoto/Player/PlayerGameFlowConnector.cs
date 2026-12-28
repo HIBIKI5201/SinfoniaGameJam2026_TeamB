@@ -12,12 +12,15 @@ namespace Yamamoto.Player
         private PlayerDamageController _damage;
         private PlayerShooter _shooter;
         private PlayerMovement _move;
+        private PlayerRecovery _recovery;
 
         private void Awake()
         {
             _damage = GetComponent<PlayerDamageController>();
             _shooter = GetComponent<PlayerShooter>();
             _move = GetComponent<PlayerMovement>();
+            // 共有のPlayer Prefabを変えずに、本編でも試遊でも同じ復帰処理を使う。
+            if (!TryGetComponent(out _recovery)) _recovery = gameObject.AddComponent<PlayerRecovery>();
         }
 
         private void Start()
@@ -40,7 +43,7 @@ namespace Yamamoto.Player
             _game = game;
             _life = life;
             _area = area;
-            _life.OnLifeChanged += _damage.LivesChanged;
+            _life.OnLifeChanged += LivesChanged;
             _game.OnStateChanged += StateChanged;
             _game.BindShooter(_shooter);
             if (_area != null) _area.OutOfBoundsRequested += OutOfBounds;
@@ -54,8 +57,10 @@ namespace Yamamoto.Player
                 _move.SetMovementLocked(false);
                 _shooter.GetComponent<DivineEyeController>().ResetState();
                 _damage.Begin(_life.TakeDamage, _life.RemainingLives);
+                _recovery.Begin(_game, _life, _area);
                 return;
             }
+            _recovery.Stop();
             if (_area != null) _area.EndPlay();
             _damage.Finish(state == GameState.GameOver);
             _move.SetMovementLocked(true);
@@ -64,7 +69,13 @@ namespace Yamamoto.Player
 
         private void OutOfBounds(MiasmaDetector area)
         {
-            if (_game != null && _damage.Playing) _game.RequestDefeat(DefeatReason.Miasma);
+            if (_game != null && _damage.Playing) _recovery.Request();
+        }
+
+        // 場外でライフが1になったときは、再構築が終わるまでLast Standの発動を待つ。
+        private void LivesChanged(int lives)
+        {
+            if (!_recovery.HoldsLastStand) _damage.LivesChanged(lives);
         }
 
         public void Disconnect()
@@ -75,8 +86,9 @@ namespace Yamamoto.Player
                 _game.BindShooter(null);
                 _move.SetMovementLocked(true);
             }
-            if (_life != null) _life.OnLifeChanged -= _damage.LivesChanged;
+            if (_life != null) _life.OnLifeChanged -= LivesChanged;
             if (_area != null) _area.OutOfBoundsRequested -= OutOfBounds;
+            _recovery.Stop();
             _damage.Finish(false);
             _game = null;
             _life = null;

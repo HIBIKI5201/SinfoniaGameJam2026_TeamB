@@ -13,6 +13,7 @@ namespace Yamamoto.Integration
         private PlayerDamageController _audioDamage;
         private GravityController _audioGravity;
         private DivineEyeController _audioEye;
+        private PlayerRecovery _audioRecovery;
         private Rigidbody2D _audioBody;
         private Vector2 _lastStepPosition;
         private float _stepTravel, _airTime;
@@ -31,6 +32,7 @@ namespace Yamamoto.Integration
             _audioDamage = shooter.GetComponent<PlayerDamageController>();
             _audioGravity = shooter.GetComponent<GravityController>();
             _audioEye = shooter.GetComponent<DivineEyeController>();
+            _audioRecovery = shooter.GetComponent<PlayerRecovery>();
             _audioBody = shooter.GetComponent<Rigidbody2D>();
             _lastStepPosition = _audioBody.position;
             _stepTravel = _airTime = 0f;
@@ -70,6 +72,7 @@ namespace Yamamoto.Integration
             _audioDamage = null;
             _audioGravity = null;
             _audioEye = null;
+            _audioRecovery = null;
             _audioBody = null;
         }
 
@@ -98,6 +101,15 @@ namespace Yamamoto.Integration
             if (_audioShooter == null || !_audioShooter.isActiveAndEnabled || _audioShooter.Ended)
             {
                 if (_bootsPlaying) StopBootsLoop(0f);
+                return;
+            }
+
+            if (_audioRecovery != null && _audioRecovery.Active)
+            {
+                // 転移の移動距離と滞空時間で、足音や着地音を鳴らさない。
+                StopBootsLoop(0f);
+                _lastStepPosition = _audioRecovery.Destination;
+                _stepTravel = _airTime = 0f;
                 return;
             }
 

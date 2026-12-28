@@ -67,6 +67,8 @@ public class GameManager : MonoBehaviour
     }
 
     private DefeatReason _pending;
+    /// <summary>敗北が予約され、このフレームの終わりに確定する状態。</summary>
+    public bool DefeatPending => _pending != DefeatReason.None;
 
     // 物理更新の被弾と最終契約が同フレームなら、射撃前の契約精算まで敗北を保留。
     public void RequestDefeat(DefeatReason reason)
@@ -106,6 +108,18 @@ public class GameManager : MonoBehaviour
         if (CurrentState == GameState.Playing) gameTimer.StartTimer();
     }
 
+    /// <summary>試練用。trueの間は終了してもリザルト画面へ移らない。</summary>
+    internal bool StaysInScene { get; set; }
+
+    /// <summary>試練用。勝敗を付けずに止め、もう一度StartGameできる状態に戻す。</summary>
+    internal void ReturnToTitle()
+    {
+        gameTimer.StopTimer();
+        _pending = DefeatReason.None;
+        ResultData.Reset();
+        if (CurrentState != GameState.Title) ChangeState(GameState.Title);
+    }
+
     // ゲーム終了
     public void EndGame(bool isClear)
     {
@@ -134,7 +148,7 @@ public class GameManager : MonoBehaviour
 
         ChangeState(isClear ? GameState.Clear : GameState.GameOver);
 
-        SceneManager.LoadScene("ResultScene");
+        if (!StaysInScene) SceneManager.LoadScene("ResultScene");
     }
 
     // 状態変更

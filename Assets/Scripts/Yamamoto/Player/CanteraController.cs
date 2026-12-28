@@ -103,25 +103,31 @@ namespace Yamamoto.Player
         // 奇数回転で縦の短辺が新たにプレイヤーを切る場合だけ、全身が入る位置まで一度動かす。
         internal void CorrectTurn(BoxCollider2D box, SafeArea before, PlayerAxes axes)
         {
-            if (Mathf.Abs(Mathf.DeltaAngle(before.RotationAngle, axes.RotationAngle)) % 180f < 1f) return;
-            Vector2 origin = transform.position;
+            transform.position += (Vector3)TurnOffset(transform.position, box, box.bounds.center,
+                box.attachedRigidbody.linearVelocity, before, axes);
+        }
+
+        // 上の補正で動かす量。危険予告も同じ式で先に計算するので、位置と速度は引数で受け取る。
+        internal Vector2 TurnOffset(Vector2 origin, BoxCollider2D box, Vector2 point, Vector2 velocity,
+            SafeArea before, PlayerAxes axes)
+        {
+            if (Mathf.Abs(Mathf.DeltaAngle(before.RotationAngle, axes.RotationAngle)) % 180f < 1f) return Vector2.zero;
             var oldAxes = new PlayerAxes(Quaternion.Euler(0, 0, before.RotationAngle) * Vector2.down);
             var unturned = new SafeArea(origin, oldAxes, before.Height * 0.5f, CameraController.GameAspect);
-            Vector2 point = box.bounds.center;
             Vector2 scale = box.transform.lossyScale;
             float hx = Mathf.Abs(scale.x) * box.size.x * 0.5f;
             float hy = Mathf.Abs(scale.y) * box.size.y * 0.5f;
-            if (!unturned.Overlaps(point, oldAxes.RightDirection * hx, oldAxes.UpDirection * hy, box.edgeRadius)) return;
+            if (!unturned.Overlaps(point, oldAxes.RightDirection * hx, oldAxes.UpDirection * hy, box.edgeRadius)) return Vector2.zero;
             float offset = Vector2.Dot(point - origin, axes.UpDirection);
             float half = hy + box.edgeRadius;
             float edge = Mathf.Abs(offset) - before.Height * 0.5f;
-            if (edge <= half) return; // 一部が残っている場合は補正対象外。
+            if (edge <= half) return Vector2.zero; // 一部が残っている場合は補正対象外。
 
             // 外向きの慣性で即座に再退出しないように、次の物理1ステップ分だけ余白を取る。
             Vector2 outward = axes.UpDirection * Mathf.Sign(offset);
-            float speed = Mathf.Max(0f, Vector2.Dot(box.attachedRigidbody.linearVelocity, outward));
+            float speed = Mathf.Max(0f, Vector2.Dot(velocity, outward));
             float margin = Mathf.Min(0.2f, speed * Time.fixedDeltaTime + 2f * Physics2D.defaultContactOffset);
-            transform.position += (Vector3)(outward * (edge + half + margin));
+            return outward * (edge + half + margin);
         }
 
         private void Update()

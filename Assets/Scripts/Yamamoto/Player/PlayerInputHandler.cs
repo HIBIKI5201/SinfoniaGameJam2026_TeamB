@@ -10,6 +10,8 @@ namespace Yamamoto.Player
     {
         /// <summary>画面左が-1、右が+1。</summary>
         public float Horizontal { get; }
+        /// <summary>このフレームで新しく押した左右。左が-1、右が+1。押しっぱなしは0。</summary>
+        public int MovePressed { get; }
         public bool Jump { get; }
         /// <summary>空中での射撃要求。発射間隔と魂の消費は射撃側で判定する。</summary>
         public bool Shoot { get; }
@@ -25,15 +27,34 @@ namespace Yamamoto.Player
         public bool RosaryHeld { get; }
         public Vector2 Pointer { get; }
 
+        /// <summary>蔦につかまっている間は両手がふさがるので、ロザリオの入力を除く。</summary>
+        internal PlayerCommands WithoutRosary() =>
+            new PlayerCommands(Horizontal, Jump, Shoot, QuarterTurns, ToggleEye, ScreenDirection,
+                BootsPressed, BootsHeld, false, false, Pointer, MovePressed);
+
+        internal PlayerCommands WithoutTurn() =>
+            new PlayerCommands(Horizontal, Jump, Shoot, 0, ToggleEye, ScreenDirection,
+                BootsPressed, BootsHeld, RosaryPressed, RosaryHeld, Pointer, MovePressed);
+
+        internal PlayerCommands WithoutRoute() =>
+            new PlayerCommands(Horizontal, Jump, Shoot, QuarterTurns, ToggleEye, Vector2.zero,
+                BootsPressed, BootsHeld, RosaryPressed, RosaryHeld, Pointer, MovePressed);
+
+        /// <summary>ジャンプの判定が済んだ後に、聖靴の射撃へ渡す分だけを除く。</summary>
+        internal PlayerCommands WithoutBoots() =>
+            new PlayerCommands(Horizontal, Jump, false, QuarterTurns, ToggleEye, ScreenDirection,
+                false, false, RosaryPressed, RosaryHeld, Pointer, MovePressed);
+
         internal PlayerCommands WithBootsPress(bool pressed) =>
             new PlayerCommands(Horizontal, Jump, Shoot, QuarterTurns, ToggleEye, ScreenDirection,
-                pressed, BootsHeld, RosaryPressed, RosaryHeld, Pointer);
+                pressed, BootsHeld, RosaryPressed, RosaryHeld, Pointer, MovePressed);
 
         internal PlayerCommands(float horizontal = 0f, bool jump = false, bool shoot = false,
             int quarterTurns = 0, bool toggleEye = false, Vector2 screenDirection = default,
             bool bootsPressed = false, bool bootsHeld = false, bool rosaryPressed = false,
-            bool rosaryHeld = false, Vector2 pointer = default)
+            bool rosaryHeld = false, Vector2 pointer = default, int movePressed = 0)
         {
+            MovePressed = movePressed;
             BootsPressed = bootsPressed;
             BootsHeld = bootsHeld;
             RosaryPressed = rosaryPressed;
@@ -130,6 +151,7 @@ namespace Yamamoto.Player
 
             return new PlayerCommands(
                 horizontal: Axis(left, right),
+                movePressed: Axis(!_blockA && a.wasPressedThisFrame, !_blockD && d.wasPressedThisFrame),
                 jump: grounded && pressed,
                 quarterTurns: rotating ? 0 : ReadTurn(keyboard),
                 bootsPressed: pressed, bootsHeld: held, pointer: pointer,
@@ -209,6 +231,16 @@ namespace Yamamoto.Player
             _blockW = k.wKey.isPressed && (_blockW || k.wKey.wasPressedThisFrame);
             _blockSpace = k.spaceKey.isPressed && (_blockSpace || k.spaceKey.wasPressedThisFrame);
             _wasDown = (k.wKey.isPressed && !_blockW) || (k.spaceKey.isPressed && !_blockSpace);
+        }
+
+        /// <summary>今押している左ボタンを、一度離すまで射撃に使わない。</summary>
+        internal void BlockRosary() => _blockMouse = Mouse.current != null && Mouse.current.leftButton.isPressed;
+
+        /// <summary>場外復帰の直後。押しているA/Dはすぐ効かせ、ジャンプと射撃は押し直すまで止める。</summary>
+        internal void ResumeAfterRecovery()
+        {
+            RequireRelease();
+            _blockA = _blockD = false;
         }
 
         public void RequireRelease() => BlockHeldKeys(Keyboard.current);

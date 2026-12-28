@@ -15,6 +15,9 @@ namespace Yamamoto.Player
         private PlayerShooter _shooter;
         private DivineEyeController _eye;
 
+        /// <summary>試練で能力を段階的に解禁するときだけ入る。本編ではnull。</summary>
+        internal PlayerAbilityGate Gate { get; set; }
+
         private void Awake()
         {
             _shooter = GetComponent<PlayerShooter>();
@@ -44,7 +47,15 @@ namespace Yamamoto.Player
 
             bool grounded = _movement.IsGrounded;
             bool active = _gravity.IsDivineEyeActive;
-            var commands = _input.Read(grounded, active, _gravity.IsRotating, _eye != null && _eye.CanActivate);
+            bool canOpenEye = _eye != null && _eye.CanActivate && (Gate == null || Gate.Allows(PlayerAbility.DivineEye));
+            var commands = _input.Read(grounded, active, _gravity.IsRotating, canOpenEye);
+            if (Gate != null) commands = Gate.Filter(commands, active || commands.ToggleEye);
+            if (_movement.Hanging)
+            {
+                // 押したまま手を離しても、直後に撃たないようにする。
+                _input.BlockRosary();
+                commands = commands.WithoutRosary();
+            }
             if (active || commands.ToggleEye)
             {
                 _movement.SetHorizontalInput(0f);
@@ -64,12 +75,25 @@ namespace Yamamoto.Player
             if (commands.QuarterTurns != 0 && _eye != null)
                 _eye.TryStartTurn(commands.QuarterTurns);
 
+            if (_movement.Hanging)
+            {
+                bool leftByJump = _movement.Vine.TryLeave(commands);
+                if (!_movement.Hanging) _movement.SetHorizontalInput(commands.Horizontal);
+                // つかまり中の押下は聖靴に渡さない。ジャンプで離れたときだけ長押しの射撃へつなぐ。
+                commands = commands.WithBootsPress(leftByJump);
+                if (Gate != null) commands = Gate.FilterBoots(commands, leftByJump);
+                if (_shooter != null && _shooter.isActiveAndEnabled)
+                    _shooter.Submit(commands, false, leftByJump);
+                return;
+            }
+
             _movement.SetHorizontalInput(commands.Horizontal);
             bool buffered = _movement.TakeBufferedJump();
             bool jumped = buffered || (commands.BootsPressed && _movement.RequestJump());
             // 先行入力を聖靴で打ち消さない。着地時も長押し中なら通常の発射待ちへ。
             if (_movement.WaitingForFloor || buffered)
                 commands = commands.WithBootsPress(buffered && commands.BootsHeld);
+            if (Gate != null) commands = Gate.FilterBoots(commands, jumped || _movement.WaitingForFloor);
             if (_shooter != null && _shooter.isActiveAndEnabled)
                 _shooter.Submit(commands, grounded, jumped);
         }

@@ -35,6 +35,8 @@ namespace Yamamoto.Player
         // 進行側はこの同期処理内で契約を精算する。射撃とは別のUpdateで競合させない。
         public event Action<SoulManager> ResolveContracts;
         public event Action<SoulShot, bool> Fired;
+        /// <summary>撃とうとしたのに魂が足りないとき。引数は必要な量。試練の補充だけが使う。</summary>
+        internal event Action<int> SoulsShort;
         public event Action<EnemyData, float, bool, bool> Damaged;
 
         private readonly RosaryShooter _focus = new RosaryShooter();
@@ -168,7 +170,8 @@ namespace Yamamoto.Player
             if (Time.timeScale == 0f)
             {
                 // ゲージは停止位置に保ち、ポーズメニューはOSのカーソルで操作する。
-                if (_reticle != null) _reticle.RestorePointer();
+                // 場外復帰の0.5秒だけは照準を残し、カーソルのちらつきを防ぐ。
+                if (_reticle != null && !_eye.ShowsRecovery) _reticle.RestorePointer();
                 return;
             }
             ResolveContracts?.Invoke(_souls);
@@ -198,6 +201,8 @@ namespace Yamamoto.Player
             if (_feet.Sustained && !_input.BootsHeld) _movement.EndHover();
             if (_feet.Ready(_input, _grounded, _jumped, now, _boots)) FireBoots(now, axes);
             if (Ended) return;
+            if (_souls.CurrentSoul < _rosary.cost && (_input.RosaryPressed || _input.RosaryHeld))
+                SoulsShort?.Invoke(_rosary.cost);
             if (_focus.Ready(_input, now, _souls.CurrentSoul >= _rosary.cost, _rosary.chargeSeconds))
             {
                 bool success = _souls.CurrentSoul >= _rosary.cost && Launch(true, Chest, aim);
@@ -211,6 +216,7 @@ namespace Yamamoto.Player
 
         private void FireBoots(double now, PlayerAxes axes)
         {
+            if (_souls.CurrentSoul < NextBootsCost) SoulsShort?.Invoke(NextBootsCost);
             if (_souls.CurrentSoul < NextBootsCost)
             {
                 _feet.Insufficient(now);
@@ -238,8 +244,15 @@ namespace Yamamoto.Player
             LastPayment = cost;
             Tint(shot);
             _active.Add(shot);
-            bool recoil = !rosary && _movement.ApplyRecoil(_gravity.UpDirection,
-                _feet.Repeating ? _boots.repeatImpulse : _boots.firstImpulse, _boots.minimumUp, _boots.maximumUp);
+            bool recoil = false;
+            if (!rosary)
+            {
+                float strength = _feet.Strength(Time.timeAsDouble, _boots.rampSeconds);
+                recoil = _movement.ApplyRecoil(_gravity.UpDirection,
+                    _feet.Repeating ? _boots.repeatImpulse : _boots.firstImpulse,
+                    Mathf.Lerp(_boots.firstMinimumUp, _boots.minimumUp, strength),
+                    Mathf.Lerp(_boots.firstMaximumUp, _boots.maximumUp, strength));
+            }
             _effects.Flash(rosary);
             Fired?.Invoke(shot, recoil);
             return true;
@@ -272,6 +285,18 @@ namespace Yamamoto.Player
         {
             _effects.Impact(shot.Position, enemy != null);
             if (enemy != null) Damaged?.Invoke(enemy, damage, killed, first);
+        }
+
+        /// <summary>蔦につかまったとき、聖靴の連射だけを止める。</summary>
+        internal void StopBoots() => _feet.Cancel();
+
+        /// <summary>場外復帰で聖靴の連射とロザリオの構えを止める。飛んでいる弾は残す。</summary>
+        internal void StopForRecovery()
+        {
+            _focus.Cancel();
+            _feet.Cancel();
+            _commandFrame = -1;
+            _effects.StopCasting();
         }
 
         public void CancelCharge()

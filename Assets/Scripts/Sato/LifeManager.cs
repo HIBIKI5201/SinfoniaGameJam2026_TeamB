@@ -18,6 +18,8 @@ public class LifeManager : MonoBehaviour
     // 既存の残機は「今の1ライフを除いた数」。残機0での超強化を維持する。
     public int MaxLife { get; private set; } = InitialLives + 1;
     public bool IsDead { get; private set; }
+    /// <summary>試練の練習用。trueの間はダメージを受けても減らない。</summary>
+    internal bool Unlimited { get; set; }
     public int Life => IsDead ? 0 : RemainingLives + 1;
 
     public void Configure(int life, int maximum)
@@ -38,7 +40,7 @@ public class LifeManager : MonoBehaviour
     // ダメージを受けたとき
     public void TakeDamage()
     {
-        if (IsDead) return;
+        if (IsDead || Unlimited) return;
         if (RemainingLives <= 0)
         {
             IsDead = true;
