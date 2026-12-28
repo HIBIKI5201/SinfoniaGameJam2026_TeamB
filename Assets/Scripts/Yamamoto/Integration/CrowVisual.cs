@@ -10,7 +10,7 @@ namespace Yamamoto.Integration
         private static readonly int Fly = Animator.StringToHash("Base Layer.Fly");
         private static readonly int Say = Animator.StringToHash("Base Layer.Say");
         private static readonly int Death = Animator.StringToHash("Base Layer.Death");
-        private const float Scale = 0.78f;
+        private const float Scale = 1.56f;
         private const float GroundOffset = Scale * 2f - 0.5f;
         private const float HitDuration = 0.16f;
 

@@ -1,4 +1,6 @@
+using Unity.AppUI.UI;
 using UnityEngine;
+using Yamamoto.Player;
 
 [DisallowMultipleComponent]
 public class EnemyShooting : MonoBehaviour
@@ -25,8 +27,10 @@ public class EnemyShooting : MonoBehaviour
     }
 
     public event System.Action Fired;
+    private LineRenderer _line;
     private GameManager _game;
     private EnemyData _enemyData;
+    private PlayerShooter _playershooter;
     private Transform _shotPosition;
     private EnemyBullet[] _bullet;
     private float _shotTimer;
@@ -34,9 +38,13 @@ public class EnemyShooting : MonoBehaviour
 
     public void Configure(EnemyBullet prefab, Transform player, GameManager game, EnemyShooting settings)
     {
+        //_line = GetComponent<LineRenderer>();
+        //_line.positionCount = 2;
+        //_line.useWorldSpace = true;
         ReleasePool();
         bulletPrefab = prefab;
         _shotPosition = player;
+        _playershooter = _shotPosition.GetComponent<Yamamoto.Player.PlayerShooter>();
         _preview = false;
         _game = game;
         _enemyData = GetComponent<EnemyData>();
@@ -78,6 +86,11 @@ public class EnemyShooting : MonoBehaviour
     {
         if (!_shotPosition) return;
         float distance = Vector2.Distance(transform.position, _shotPosition.position);
+        if (_playershooter != null&& !_playershooter.IsEnemyOnScreen(_enemyData))
+        {
+            _isShot = false;
+            return;
+        }
         if (distance < _startDistance) _isShot = true;
         else if (distance > _stopDistance) _isShot = false;
     }
@@ -95,6 +108,34 @@ public class EnemyShooting : MonoBehaviour
         _shotTimer = Mathf.Max(0f, _shotTimer - _shotInterval);
         BulletShooting();
     }
+
+    // 追加：予兆を表示するか返す新規メソッド
+    public bool IsWarning()
+    {
+        // 射撃できないときや画面外のときは予兆を出さない
+        if(!CanShoot ||!_isShot)
+        {
+            return false;
+        }
+        else
+        {
+            // _shotIntervalと_shotTimerから発射までの残り時間を考える
+            if (_shotTimer >= _shotInterval * 0.75f)
+            {
+                //_line.enabled = true;
+                //_line.SetPosition(0, transform.position);
+                //_line.SetPosition(1, _shotPosition.position);
+                // 予兆を出す時間に入っているかをboolで返す
+                return true;
+            }
+            else
+            {
+                _line.enabled = false;
+                return false;
+            }
+        }
+    }
+
 
     public bool BulletShooting()
     {

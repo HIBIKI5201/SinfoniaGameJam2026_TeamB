@@ -1,11 +1,16 @@
 using System.Collections.Generic;
+using Unity.AppUI.UI;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Yamamoto.Integration
 {
     // 配置済みの敵を使い回す。元ピースの親子関係と回転は変えない。
     internal sealed class MapPopulation
     {
+        private const float _boxColliderScale = 4;
+        private const float _circleColliderScale = 2;
+        private const float _groundOffset = 1.8f;
         private sealed class Entry
         {
             public EnemyData enemy;
@@ -18,7 +23,7 @@ namespace Yamamoto.Integration
 
         private readonly List<Entry> _entries = new List<Entry>();
         private readonly List<Chest> _chests = new List<Chest>();
-        private readonly GameBalanceSettings _settings;
+        private readonly GameBalanceSettings _settings; 
         public int Excluded { get; private set; }
         public int Respawned { get; private set; }
 
@@ -76,6 +81,13 @@ namespace Yamamoto.Integration
                 remaining--;
                 var enemy = _entries[i].enemy;
                 enemy.ConfigureHP(hp);
+                //追加
+                BoxCollider2D boxColl = enemy.gameObject.GetComponent<BoxCollider2D>();
+                boxColl.size = Vector3.one * _boxColliderScale;
+                CircleCollider2D cirColl = enemy.gameObject.GetComponentInChildren<CircleCollider2D>();
+                cirColl.radius = _circleColliderScale;
+                boxColl.offset = new Vector2(0, _groundOffset);
+                cirColl.offset = new Vector2(0, _groundOffset - 0.5f);
                 enemy.gameObject.AddComponent<EnemyShooting>().Configure(cfg.template.bulletPrefab, player, game, cfg.template);
                 enemy.gameObject.AddComponent<CrowVisual>().Configure(cfg.visual, cfg.damaged, cfg.death, cfg.say);
             }
