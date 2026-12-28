@@ -30,17 +30,19 @@ public class EnemyShooting : MonoBehaviour
     private LineRenderer _line;
     private GameManager _game;
     private EnemyData _enemyData;
+    private EnemyMovement _enemyMovement;
     private PlayerShooter _playershooter;
     private Transform _shotPosition;
     private EnemyBullet[] _bullet;
     private float _shotTimer;
+    private Vector3 _startPosition;
     private bool _isShot;
 
     public void Configure(EnemyBullet prefab, Transform player, GameManager game, EnemyShooting settings)
     {
-        //_line = GetComponent<LineRenderer>();
-        //_line.positionCount = 2;
-        //_line.useWorldSpace = true;
+        _line = GetComponent<LineRenderer>();
+        _line.positionCount = 2;
+        _line.useWorldSpace = true;
         ReleasePool();
         bulletPrefab = prefab;
         _shotPosition = player;
@@ -48,6 +50,7 @@ public class EnemyShooting : MonoBehaviour
         _preview = false;
         _game = game;
         _enemyData = GetComponent<EnemyData>();
+        _enemyMovement = GetComponent<EnemyMovement>();
         if (settings)
         {
             _startDistance = Mathf.Max(0f, settings._startDistance);
@@ -69,6 +72,7 @@ public class EnemyShooting : MonoBehaviour
         }
         _isShot = false;
         _shotTimer = 0f;
+        StartPos();
     }
 
     private bool CanShoot => isActiveAndEnabled && (_preview || (_game && _game.CurrentState == GameState.Playing))
@@ -77,15 +81,22 @@ public class EnemyShooting : MonoBehaviour
 
     private void FixedUpdate()
     {
+        StartPos();
+        IsWarning();
         if (!CanShoot) return;
         ShotActive();
         PeriodicShooting();
     }
 
+    public void StartPos()
+    {
+        _startPosition = transform.position + transform.up * 0.5f;
+    }
+
     public void ShotActive()
     {
         if (!_shotPosition) return;
-        float distance = Vector2.Distance(transform.position, _shotPosition.position);
+        float distance = Vector2.Distance(_startPosition, _shotPosition.position);
         if (_playershooter != null&& !_playershooter.IsEnemyOnScreen(_enemyData))
         {
             _isShot = false;
@@ -115,6 +126,7 @@ public class EnemyShooting : MonoBehaviour
         // 射撃できないときや画面外のときは予兆を出さない
         if(!CanShoot ||!_isShot)
         {
+            _line.enabled = false;
             return false;
         }
         else
@@ -122,15 +134,14 @@ public class EnemyShooting : MonoBehaviour
             // _shotIntervalと_shotTimerから発射までの残り時間を考える
             if (_shotTimer >= _shotInterval * 0.75f)
             {
-                //_line.enabled = true;
-                //_line.SetPosition(0, transform.position);
-                //_line.SetPosition(1, _shotPosition.position);
+                _line.enabled = true;
+                _line.SetPosition(0, _startPosition);
+                _line.SetPosition(1, _shotPosition.position);
                 // 予兆を出す時間に入っているかをboolで返す
                 return true;
             }
             else
             {
-                _line.enabled = false;
                 return false;
             }
         }
@@ -140,14 +151,14 @@ public class EnemyShooting : MonoBehaviour
     public bool BulletShooting()
     {
         if (!CanShoot || _bullet == null) return false;
-        Vector2 dir = (Vector2)(_shotPosition.position - transform.position);
+        Vector2 dir = (Vector2)(_shotPosition.position - _startPosition);
         if (dir.sqrMagnitude < 0.000001f) return false;
         // Do not steal a projectile still in flight when the pool is full.
         for (int i = 0; i < _bullet.Length; ++i)
         {
             if (!_bullet[i]) _bullet[i] = Instantiate(bulletPrefab);
             else if (_bullet[i].gameObject.activeSelf) continue;
-            _bullet[i].Launch(transform.position, dir.normalized * _bulletSpeed, _bulletLifetime, _game, _preview);
+            _bullet[i].Launch(_startPosition, dir.normalized * _bulletSpeed, _bulletLifetime, _game, _preview);
             Fired?.Invoke();
             return true;
         }
