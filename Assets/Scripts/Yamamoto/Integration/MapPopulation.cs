@@ -8,9 +8,7 @@ namespace Yamamoto.Integration
     // 配置済みの敵を使い回す。元ピースの親子関係と回転は変えない。
     internal sealed class MapPopulation
     {
-        private const float _boxColliderScale = 4;
-        private const float _circleColliderScale = 2;
-        private const float _groundOffset = 1.8f;
+        
         private sealed class Entry
         {
             public EnemyData enemy;
@@ -36,6 +34,9 @@ namespace Yamamoto.Integration
         {
             _settings = settings;
             var combo = player.GetComponent<ComboManager>();
+
+            //ConfigureAdults()
+
             foreach (var enemy in map.GetComponentsInChildren<EnemyData>())
             {
                 if (Vector2.Distance(start, enemy.transform.position) < settings.safeRadius)
@@ -83,13 +84,35 @@ namespace Yamamoto.Integration
                 enemy.ConfigureHP(hp);
                 //追加
                 BoxCollider2D boxColl = enemy.gameObject.GetComponent<BoxCollider2D>();
-                boxColl.size = Vector3.one * _boxColliderScale;
+                boxColl.size = Vector3.one * cfg.boxColliderScale;
                 CircleCollider2D cirColl = enemy.gameObject.GetComponentInChildren<CircleCollider2D>();
-                cirColl.radius = _circleColliderScale;
-                boxColl.offset = new Vector2(0, _groundOffset);
-                cirColl.offset = new Vector2(0, _groundOffset - 0.5f);
+                cirColl.radius = cfg.circleColliderScale;
+                boxColl.offset = new Vector2(0, cfg.groundOffset);
+                cirColl.offset = new Vector2(0, cfg.groundOffset - 0.5f);
                 enemy.gameObject.AddComponent<EnemyShooting>().Configure(cfg.template.bulletPrefab, player, game, cfg.template);
                 enemy.gameObject.AddComponent<CrowVisual>().Configure(cfg.visual, cfg.damaged, cfg.death, cfg.say);
+            }
+        }
+        public void ConfigureAdults(Transform player, GameManager game)
+        {
+            var cfg = Resources.Load<AdultsSettings>("AdultsSettings");
+            if (!cfg || !cfg.template || !cfg.visual || cfg.ratio <= 0f) return;
+            var hp = cfg.template.GetComponent<EnemyData>().MaxHP;
+            int remaining = Mathf.RoundToInt(_entries.Count * Mathf.Clamp01(cfg.ratio));
+            for (int i = 0; i < _entries.Count && remaining > 0; i++)
+            {
+                if (Random.Range(0, _entries.Count - i) >= remaining) continue;
+                remaining--;
+                var enemy = _entries[i].enemy;
+                enemy.ConfigureHP(hp);
+                //追加
+                BoxCollider2D boxColl = enemy.gameObject.GetComponent<BoxCollider2D>();
+                boxColl.size = Vector3.one * cfg.boxColliderScale;
+                CircleCollider2D cirColl = enemy.gameObject.GetComponentInChildren<CircleCollider2D>();
+                cirColl.radius = cfg.circleColliderScale;
+                boxColl.offset = new Vector2(0, cfg.groundOffset);
+                cirColl.offset = new Vector2(0, cfg.groundOffset - 0.5f);
+                //enemy.gameObject.AddComponent<AdultsSettings>().Configure(cfg.visual, cfg.damaged, cfg.death);
             }
         }
 
