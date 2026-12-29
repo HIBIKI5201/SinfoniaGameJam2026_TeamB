@@ -18,4 +18,6 @@ public enum LayersEnum : int
     UI = 1 << 4,
     /// <summary> EnemyLayerを表す。 </summary>
     EnemyLayer = 1 << 5,
+    /// <summary> Playerを表す。 </summary>
+    Player = 1 << 6,
 }

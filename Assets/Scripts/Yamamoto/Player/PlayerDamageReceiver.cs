@@ -50,7 +50,13 @@ namespace Yamamoto.Player
             _lastHitFrame != Time.frameCount && !IsInvincible;
 
         internal bool Protected { get; set; }
-        internal void ProtectFor(float seconds) => _nextHitTime = Time.timeAsDouble + seconds;
+        /// <summary>残っている無敵が、場外復帰で付いたものか。</summary>
+        internal bool IsRecoveryProtection => _fromRecovery && Remaining > 0f;
+        internal void ProtectFor(float seconds, bool recovery = false)
+        {
+            _nextHitTime = Time.timeAsDouble + seconds;
+            _fromRecovery = recovery;
+        }
 
         /// <summary>ゲーム開始時に1回、前回の通知先と無敵状態を置き換える。</summary>
         /// <param name="requestLifeLoss">被弾1回を受け取る残機側の処理。致死時は直ちにEndPlayを呼ぶ。</param>
@@ -77,7 +83,7 @@ namespace Yamamoto.Player
 
             // 通知中に別の接触処理から呼ばれても残機を重ねて減らさない。
             _lastHitFrame = Time.frameCount;
-            _nextHitTime = Time.timeAsDouble + _invincibleSeconds;
+            ProtectFor(_invincibleSeconds);
             _requestLifeLoss(damageInfo);
             return true;
         }
@@ -93,6 +99,7 @@ namespace Yamamoto.Player
         private Action<PlayerDamageInfo> _requestLifeLoss;
         private float _invincibleSeconds;
         private double _nextHitTime;
+        private bool _fromRecovery;
         private int _lastHitFrame;
 
         private void OnDisable()

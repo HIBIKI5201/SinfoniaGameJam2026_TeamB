@@ -25,6 +25,9 @@ public class ContractManager : MonoBehaviour
         remainingSoulRate = Mathf.Clamp01(carry);
         _life = life;
         _spawner = spawner;
+        // 同じシーンでやり直す試練のため、前回の結果を残さない。本編では始めから0。
+        CompletedContractCount = 0;
+        Shortage = 0;
     }
 
     public int ContractCost => contractCost;

@@ -112,18 +112,44 @@ namespace Yamamoto.Player
             LastImpulse = direction.normalized * Mathf.Min(hit.KnockbackPower, _maxKnockbackSpeed);
 
             _shooter.CancelCharge();
-            _locked = _inputLock > 0;
-            _unlock = Time.timeAsDouble + _inputLock;
-            if (_locked)
+            if (_movement.Hanging)
             {
-                _movement.LockForDamage();
-                GetComponent<PlayerInputHandler>().RequireRelease();
+                // 蔦につかまっているときは手を離すだけ。ノックバックと操作制限は発生させない。
+                LastImpulse = Vector2.zero;
+                _movement.Vine.ReleaseByDamage();
             }
-            if (hit.EnableKnockback) _movement.StartDamageImpulse(LastImpulse, _knockbackDecay);
+            else
+            {
+                _locked = _inputLock > 0;
+                _unlock = Time.timeAsDouble + _inputLock;
+                if (_locked)
+                {
+                    _movement.LockForDamage();
+                    GetComponent<PlayerInputHandler>().RequireRelease();
+                }
+                if (hit.EnableKnockback) _movement.StartDamageImpulse(LastImpulse, _knockbackDecay);
+            }
             Damaged?.Invoke(hit);
             // TakeDamageが同期的に終了を通知することがある。
             _takeLife?.Invoke();
             if (!Playing) return;
+            SetProtected(Receiver.IsInvincible);
+            if (_protected) IgnoreNearby();
+        }
+
+        /// <summary>場外復帰の後すぐ動けるように、被弾の操作制限だけを解く。</summary>
+        internal void ClearInputLock()
+        {
+            if (!_locked) return;
+            _locked = false;
+            _unlock = 0;
+            _movement.SetMovementLocked(false);
+        }
+
+        /// <summary>場外復帰の無敵。0なら残り時間のまま。より長い無敵が残っていれば短くしない。</summary>
+        internal void ProtectAfterRecovery(float seconds)
+        {
+            if (seconds > 0f) Receiver.ProtectFor(Mathf.Max(seconds, Receiver.Remaining), true);
             SetProtected(Receiver.IsInvincible);
             if (_protected) IgnoreNearby();
         }

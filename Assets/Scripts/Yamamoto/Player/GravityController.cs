@@ -40,6 +40,10 @@ namespace Yamamoto.Player
         internal event Action<int> TurnStarted;
         internal event Action<bool> TurnFinished;
 
+        /// <summary>指定した回転にかかる秒数。</summary>
+        internal float TurnSeconds(int quarterTurns) =>
+            Mathf.Max(Time.fixedDeltaTime, Mathf.Abs(quarterTurns) * _rotationSeconds);
+
         /// <summary>現在の中心で指定角度の回転できるか事前検査し、成功時だけ開始する。</summary>
         /// <param name="quarterTurns">90度単位で反時計回りが正、時計回りが負。最大3単位。</param>
         /// <returns>開始時はtrue。拒否した要求は持ち越さない。</returns>
@@ -58,7 +62,7 @@ namespace Yamamoto.Player
 
             _step = quarterTurns;
             _elapsed = 0f;
-            _duration = Mathf.Max(Time.fixedDeltaTime, Mathf.Abs(quarterTurns) * _rotationSeconds);
+            _duration = TurnSeconds(quarterTurns);
             Progress = 0f;
             _returning = false;
             IsRotating = true;
@@ -76,19 +80,24 @@ namespace Yamamoto.Player
         }
 
         /// <summary>初期配置専用。安全な開始地点へ配置した後、下向き重力に戻す。速度は変えない。</summary>
-        public void ResetGravity()
+        public void ResetGravity() => SetGravity(0);
+
+        /// <summary>回転の演出なしで向きを決める。安全な位置に置き直すときだけ使う。</summary>
+        /// <param name="quarter">0が下。反時計回りに90度ずつ。</param>
+        internal void SetGravity(int quarter)
         {
-            _quarter = 0;
+            _quarter = (quarter % 4 + 4) % 4;
             IsRotating = false;
             _returning = false;
             if (_eye != null) _eye.ResetState();
             Progress = 0f;
             CorrectionDistance = 0f;
             LastResult = TurnResult.Ready;
-            SetPose(_body.position, 0f, Vector2.down);
+            SetPose(_body.position, _quarter * 90f, Cardinal(_quarter));
             // Updateからの再配置でも、直前の補間姿勢を1フレーム表示しない。
             Vector2 point = _body.position;
-            transform.SetPositionAndRotation(new Vector3(point.x, point.y, transform.position.z), Quaternion.identity);
+            transform.SetPositionAndRotation(new Vector3(point.x, point.y, transform.position.z),
+                Quaternion.Euler(0f, 0f, _quarter * 90f));
         }
 
         [SerializeField, Min(0.02f), Tooltip("90度回転の所要秒数")] private float _rotationSeconds = 0.2f;

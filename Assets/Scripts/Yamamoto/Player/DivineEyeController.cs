@@ -55,6 +55,10 @@ namespace Yamamoto.Player
         public int PlannedTurns { get; private set; }
         public bool GravityReady => !_ended && !_turning && GravityRemaining <= 0f;
         public float GravityRemaining => Mathf.Max(0, (float)(_nextGravity - (_ended ? _endTime : Time.timeAsDouble)));
+        /// <summary>場外復帰の転移中。ゲーム時間が止まっていても、画面の拡大だけは元へ戻す。</summary>
+        internal bool InRecovery { get; set; }
+        internal bool ShowsRecovery => InRecovery && !Paused;
+        internal bool ViewMoves => CanOperate || ShowsRecovery;
         public bool CanOperate => !Paused && (Time.timeScale > 0 || IsDivineEyeActive);
 
         private void Awake()
@@ -175,6 +179,18 @@ namespace Yamamoto.Player
             _directionDuration = Mathf.Max(0f, _settings.directionDelay);
             _nextDirection = Time.timeAsDouble + _directionDuration;
             DirectionConfirmed?.Invoke(_lamp.MoveDirection);
+        }
+
+        /// <summary>場外復帰で神の目を終える。予約は実行せずに捨て、重力と進路の待ち時間は変えない。</summary>
+        internal void CancelForRecovery()
+        {
+            _pendingRoute = RoutePreview = default;
+            PlannedTurns = 0;
+            if (!IsDivineEyeActive) return;
+            IsDivineEyeActive = false;
+            Time.timeScale = _priorSpeed;
+            _nextActivation = Time.timeAsDouble + _settings.reactivationDelay;
+            OnDivineEyeStateChanged?.Invoke(false);
         }
 
         internal void RestoreDirection()
