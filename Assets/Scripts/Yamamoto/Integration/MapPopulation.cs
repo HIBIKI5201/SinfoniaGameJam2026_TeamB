@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using Unity.AppUI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Yamamoto.EnemySpawn;
 
 namespace Yamamoto.Integration
 {
     // 配置済みの敵を使い回す。元ピースの親子関係と回転は変えない。
     internal sealed class MapPopulation
     {
-        
         private sealed class Entry
         {
             public EnemyData enemy;
@@ -22,11 +22,13 @@ namespace Yamamoto.Integration
         private readonly List<Entry> _entries = new List<Entry>();
         private readonly List<Chest> _chests = new List<Chest>();
         private readonly GameBalanceSettings _settings; 
-        public int Excluded { get; private set; }
-        public int Respawned { get; private set; }
+        private readonly EnemySpawner _spawner; // 出現地点を使わないマップでは null
+        private int _excluded, _respawned;
+        public int Excluded => _excluded + (_spawner?.Excluded ?? 0);
+        public int Respawned => _respawned + (_spawner?.Respawned ?? 0);
 
 #if UNITY_EDITOR
-        public int Kills => Respawned + System.Linq.Enumerable.Count(_entries, e => e.enemy.IsDead);
+        public int Kills => _respawned + System.Linq.Enumerable.Count(_entries, e => e.enemy.IsDead) + (_spawner?.Kills ?? 0);
         public int Opened => System.Linq.Enumerable.Count(_chests, c => c.IsOpened);
 #endif
 
@@ -34,16 +36,22 @@ namespace Yamamoto.Integration
         {
             _settings = settings;
             var combo = player.GetComponent<ComboManager>();
-
-            //ConfigureAdults()
-
+            // 出現地点があるマップは EnemySpawner だけが敵を出す。なければ従来の配置とカラス化を使う。
+            bool usePoints = map.GetComponentInChildren<EnemySpawnPoint>();
             foreach (var enemy in map.GetComponentsInChildren<EnemyData>())
             {
+                if (usePoints)
+                {
+                    // 移し忘れの敵を残すと同じ場所に2体出るため、ここで止める。
+                    Debug.LogWarning($"MapPopulation: 出現地点のあるマップに配置済みの敵 {enemy.name} が残っています。", enemy);
+                    enemy.gameObject.SetActive(false);
+                    continue;
+                }
                 if (Vector2.Distance(start, enemy.transform.position) < settings.safeRadius)
                 {
                     // 一覧に入れなければ、契約時にも再有効化されない。
                     enemy.gameObject.SetActive(false);
-                    Excluded++;
+                    _excluded++;
                     continue;
                 }
 
@@ -59,7 +67,10 @@ namespace Yamamoto.Integration
                 enemy.Combo = combo;
                 enemy.ConfigureReward(settings.Current.enemyReward, settings.enemyDrops);
             }
-            ConfigureCrows(player, game);
+            if (usePoints)
+                _spawner = new EnemySpawner(map, start, Resources.Load<EnemySpawnSettings>("EnemySpawnSettings"),
+                    settings, player, game);
+            else ConfigureCrows(player, game);
             foreach (var chest in map.GetComponentsInChildren<Chest>())
             {
                 chest.Combo = combo;
@@ -93,31 +104,10 @@ namespace Yamamoto.Integration
                 enemy.gameObject.AddComponent<CrowVisual>().Configure(cfg.visual, cfg.damaged, cfg.death, cfg.say);
             }
         }
-        public void ConfigureAdults(Transform player, GameManager game)
-        {
-            var cfg = Resources.Load<AdultsSettings>("AdultsSettings");
-            if (!cfg || !cfg.template || !cfg.visual || cfg.ratio <= 0f) return;
-            var hp = cfg.template.GetComponent<EnemyData>().MaxHP;
-            int remaining = Mathf.RoundToInt(_entries.Count * Mathf.Clamp01(cfg.ratio));
-            for (int i = 0; i < _entries.Count && remaining > 0; i++)
-            {
-                if (Random.Range(0, _entries.Count - i) >= remaining) continue;
-                remaining--;
-                var enemy = _entries[i].enemy;
-                enemy.ConfigureHP(hp);
-                //追加
-                BoxCollider2D boxColl = enemy.gameObject.GetComponent<BoxCollider2D>();
-                boxColl.size = Vector3.one * cfg.boxColliderScale;
-                CircleCollider2D cirColl = enemy.gameObject.GetComponentInChildren<CircleCollider2D>();
-                cirColl.radius = cfg.circleColliderScale;
-                boxColl.offset = new Vector2(0, cfg.groundOffset);
-                cirColl.offset = new Vector2(0, cfg.groundOffset - 0.5f);
-                //enemy.gameObject.AddComponent<AdultsSettings>().Configure(cfg.visual, cfg.damaged, cfg.death);
-            }
-        }
 
         public void SetPlaying(bool playing)
         {
+            _spawner?.SetPlaying(playing);
             foreach (var entry in _entries)
             {
                 var enemy = entry.enemy;
@@ -133,6 +123,7 @@ namespace Yamamoto.Integration
 
         public void Respawn(Transform player, Camera camera)
         {
+            _spawner?.Respawn(player, camera);
             if (_settings.respawn == RespawnRule.None) return;
             var planes = GeometryUtility.CalculateFrustumPlanes(camera);
             foreach (var entry in _entries)
@@ -156,7 +147,7 @@ namespace Yamamoto.Integration
                 body.position = point;
                 body.linearVelocity = Vector2.zero;
                 body.angularVelocity = 0;
-                Respawned++;
+                _respawned++;
             }
         }
     }
