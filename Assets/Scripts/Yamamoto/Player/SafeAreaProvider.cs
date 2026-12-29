@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Yamamoto.Player
@@ -30,20 +31,49 @@ namespace Yamamoto.Player
             (Turning && Previous.ContainsPoint(point));
     }
 
-    /// <summary>カメラ追従後の通常視野を、状態のコピーを持たずに公開する。</summary>
+    /// <summary>
+    /// カメラ追従後の安全範囲を公開する。普段は通常視野と同じで、幽霊が憑依している間だけ縦横80％になる。
+    /// 映る範囲（CameraController.NormalArea）は変えないので、攻撃が届く範囲は縮まない。
+    /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CameraController))]
     public sealed class SafeAreaProvider : MonoBehaviour
     {
-        public ActivityFrame Snapshot => new ActivityFrame(_camera.NormalArea, _camera.Gravity);
+        /// <summary>幽霊が1体以上憑依しているときの縦横の倍率。何体でも同じ。</summary>
+        public const float GhostScale = 0.8f;
+        /// <summary>憑依中の幽霊。憑依した順に並ぶ。</summary>
+        public List<GhostControler> Ghosts { get; } = new List<GhostControler>();
+
+        /// <summary>憑依した幽霊を登録する。同じ幽霊を二重に数えない。</summary>
+        public void AttachGhost(GhostControler ghost)
+        {
+            if (!Ghosts.Contains(ghost)) Ghosts.Add(ghost);
+        }
+
+        /// <summary>倒された幽霊だけを外す。登録がなければ何もしない。</summary>
+        public void DetachGhost(GhostControler ghost) => Ghosts.Remove(ghost);
+
+        /// <summary>現在の安全範囲。場外判定・復帰先・危険予告・霧で共有する。</summary>
+        public SafeArea ActivityArea
+        {
+            get
+            {
+                SafeArea view = _camera.NormalArea;
+                if (Ghosts.Count == 0) return view;
+                return new SafeArea(view.CenterPosition, new PlayerAxes(-_camera.transform.up),
+                    view.Height * 0.5f * GhostScale, CameraController.GameAspect);
+            }
+        }
+
+        public ActivityFrame Snapshot => new ActivityFrame(ActivityArea, _camera.Gravity);
         /// <summary>中心のワールドXY。</summary>
         public Vector2 CenterPosition => _camera.NormalArea.CenterPosition;
         /// <summary>ワールドZ軸回りの角度（度）。</summary>
         public float RotationAngle => _camera.NormalArea.RotationAngle;
-        /// <summary>通常視野の幅（ユニット）。</summary>
-        public float Width => _camera.NormalArea.Width;
-        /// <summary>通常視野の高さ（ユニット）。</summary>
-        public float Height => _camera.NormalArea.Height;
+        /// <summary>安全範囲の幅（ユニット）。</summary>
+        public float Width => ActivityArea.Width;
+        /// <summary>安全範囲の高さ（ユニット）。</summary>
+        public float Height => ActivityArea.Height;
 
         /// <summary>回転中は開始時と現在の枠の和集合で調べる。</summary>
         /// <param name="worldPosition">プレイヤーの中心などのワールドXY。</param>

@@ -123,9 +123,6 @@ namespace Yamamoto.Trial
             Movement = _shooter.GetComponent<PlayerMovement>();
             _controls = _shooter.GetComponent<PlayerMovementInput>();
             _view = _camera.NormalOrthographicSize;
-            // 進路と重力を同時に選べる試練だけ、金の矢印を結果に合わせる。
-            const PlayerAbility both = PlayerAbility.Route | PlayerAbility.ReserveTurn;
-            if ((_stage.abilities & both) == both) _shooter.gameObject.AddComponent<PlannedRouteArrow>().Bind(_camera);
             _session.Noticed += OnNotice;
             _dialogue.LineStarted += OnLineStarted;
             _menu.OpenChanged += OnMenu;

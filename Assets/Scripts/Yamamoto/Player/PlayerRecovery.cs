@@ -83,6 +83,20 @@ namespace Yamamoto.Player
             _area = area;
             _audio = FindFirstObjectByType<GroupAudioPlayer>();
             if (_area != null) _spot = new RecoverySpot(_settings, _box, _area.Lamp) { Avoid = Avoid };
+            // 初めて落ちた瞬間に引っかからないよう、光と音をここで用意しておく。
+            _light ??= new RecoveryLight(_settings);
+            LoadSound(_settings.dissolveSe);
+            LoadSound(_settings.rebuildSe);
+        }
+
+        private static void LoadSound(AudioGroup group)
+        {
+            if (group == null) return;
+            for (int i = 0; i < group.Count; i++)
+            {
+                var clip = group.GetClip(i);
+                if (clip != null) clip.LoadAudioData();
+            }
         }
 
         /// <summary>場外の確定を受け取る。契約の精算を待ち、同じフレームのLateUpdateで処理する。</summary>
@@ -121,8 +135,12 @@ namespace Yamamoto.Player
             // 復帰の無敵で免除されたときは、残り時間を引き継ぐだけで付け直さない。
             bool byRecovery = receiver.IsInvincible ? receiver.IsRecoveryProtection : _area.RecoveryProtectedAtExit;
             _grantsProtection = Waiting || !free || !byRecovery;
-            bool found = _spot.TryFind(_area.Frame.Current, _gravity.Axes, out Vector2 point, out bool onFloor);
-            Rewound = Rewind != null && (_mustRewind || !found || !onFloor);
+            // 必ず練習地点へ戻すときは、足場を探さない。
+            bool mustRewind = _mustRewind && Rewind != null;
+            Vector2 point = default;
+            bool onFloor = false;
+            bool found = !mustRewind && _spot.TryFind(_area.Frame.Current, _gravity.Axes, out point, out onFloor);
+            Rewound = Rewind != null && (mustRewind || !found || !onFloor);
             _mustRewind = false;
             if (!found && !Rewound && Waiting)
             {
@@ -166,7 +184,6 @@ namespace Yamamoto.Player
             Time.timeScale = 0f;
             _eye.InRecovery = true;
             ShowPlayer(false);
-            _light ??= new RecoveryLight(_settings);
             Vector2 scale = _box.transform.lossyScale;
             _light.Show(from, point, _movement.Axes.RightDirection * (_box.size.x * 0.5f * scale.x),
                 _movement.Axes.UpDirection * (_box.size.y * 0.5f * scale.y));
@@ -227,6 +244,7 @@ namespace Yamamoto.Player
             if (TryGetComponent<VineGrabView>(out var vine)) vine.Hide();
             if (_visual != null) _visual.enabled = visible;
             if (_damageView != null) _damageView.Show(visible);
+            _shooter.ShowRosary(visible);
         }
 
         /// <summary>ゲーム終了や切断で呼ぶ。途中の転移は復帰させずに打ち切る。</summary>

@@ -23,12 +23,13 @@ namespace Yamamoto.Integration
         private readonly List<Chest> _chests = new List<Chest>();
         private readonly GameBalanceSettings _settings; 
         private readonly EnemySpawner _spawner; // 出現地点を使わないマップでは null
+        private readonly GhostSpawner _ghosts; // 幽霊専用。通常敵の一覧には入れない
         private int _excluded, _respawned;
-        public int Excluded => _excluded + (_spawner?.Excluded ?? 0);
+        public int Excluded => _excluded + (_spawner?.Excluded ?? 0) + _ghosts.Excluded;
         public int Respawned => _respawned + (_spawner?.Respawned ?? 0);
 
 #if UNITY_EDITOR
-        public int Kills => _respawned + System.Linq.Enumerable.Count(_entries, e => e.enemy.IsDead) + (_spawner?.Kills ?? 0);
+        public int Kills => _respawned + System.Linq.Enumerable.Count(_entries, e => e.enemy.IsDead) + (_spawner?.Kills ?? 0) + _ghosts.Kills;
         public int Opened => System.Linq.Enumerable.Count(_chests, c => c.IsOpened);
 #endif
 
@@ -40,6 +41,13 @@ namespace Yamamoto.Integration
             bool usePoints = map.GetComponentInChildren<EnemySpawnPoint>();
             foreach (var enemy in map.GetComponentsInChildren<EnemyData>())
             {
+                if (enemy.GetComponent<GhostControler>())
+                {
+                    // 幽霊は EnemyMovement を持たないので、通常敵として扱えない。
+                    Debug.LogWarning("MapPopulation: 幽霊は直接置かず、GhostSpawnPoint を置いてください。", enemy);
+                    enemy.gameObject.SetActive(false);
+                    continue;
+                }
                 if (usePoints)
                 {
                     // 移し忘れの敵を残すと同じ場所に2体出るため、ここで止める。
@@ -71,6 +79,8 @@ namespace Yamamoto.Integration
                 _spawner = new EnemySpawner(map, start, Resources.Load<EnemySpawnSettings>("EnemySpawnSettings"),
                     settings, player, game);
             else ConfigureCrows(player, game);
+            _ghosts = new GhostSpawner(map.transform, start, settings, combo,
+                Resources.Load<GhostSpawnSettings>("GhostSpawnSettings"));
             foreach (var chest in map.GetComponentsInChildren<Chest>())
             {
                 chest.Combo = combo;
@@ -108,6 +118,7 @@ namespace Yamamoto.Integration
         public void SetPlaying(bool playing)
         {
             _spawner?.SetPlaying(playing);
+            _ghosts.SetPlaying(playing);
             foreach (var entry in _entries)
             {
                 var enemy = entry.enemy;

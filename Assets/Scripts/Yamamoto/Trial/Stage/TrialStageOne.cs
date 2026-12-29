@@ -60,7 +60,7 @@ namespace Yamamoto.Trial
         [SerializeField, Min(0f), Tooltip("台座に着いてから神が話すまで")] private float _pedestalSeconds = 0.9f;
         [SerializeField, Min(0f), Tooltip("授与してから暗転を始めるまで")] private float _clearSeconds = 1f;
         [SerializeField, Min(0f)] private float _fadeOutSeconds = 1f;
-        [SerializeField, Min(0.1f), Tooltip("神との会話中の視野の高さの半分。通常は4")] private float _talkViewSize = 3.4f;
+        [SerializeField, Min(0.1f), Tooltip("神との会話中の視野の高さの半分。通常は6")] private float _talkViewSize = 3.4f;
         [SerializeField, Min(0.1f), Tooltip("視野が変わる速さ（1秒あたり）")] private float _zoomSpeed = 1.2f;
 
         [Header("音")]

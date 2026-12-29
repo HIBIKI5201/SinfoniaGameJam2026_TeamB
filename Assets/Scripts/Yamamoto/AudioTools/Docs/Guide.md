@@ -160,6 +160,7 @@ public sealed class StageAudioExample : MonoBehaviour
 | `CrossfadeBgm(group, duration: 2f)` | 2秒間、旧曲と新曲を同時に変化させる |
 | `StopBgm()` | 切替待機中・フェード中も含めてBGMを停止する。先頭から再開したいときは停止後に再生する |
 | `PlaySe(group)` | グループの制限を満たした要求だけを受理する |
+| `PlaySeWithPitch(group, pitch)` | この一回だけ音程を変える（1で元の高さ、2で1オクターブ上）。制限は `PlaySe` と同じ |
 | `StopSe(group)` / `StopSe()` | 指定グループ／全SEを停止する |
 
 再生・切替は受理結果を `bool` で返します。グループ未設定、用途違い、空グループなどでは `false` になります。BGMの2種類のフェードには省略可能な `loop` 引数もあります。曲や基準音量の差し替えはグループを編集して保存し、次回の起動から同じ呼び出しで利用します。

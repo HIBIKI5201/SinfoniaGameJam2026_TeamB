@@ -202,14 +202,17 @@ namespace Yamamoto.Integration
 
         private void OnPlayerTurnFinished(bool success)
         {
-            if (success) PlayRouteOnce();
+            if (success) PlayTurnOnce();
         }
 
-        private void OnPlayerRouteConfirmed(Vector2 direction) => PlayRouteOnce();
-
-        private void PlayRouteOnce()
+        // 同時予約では回転完了と同じフレームに届く。別の音なので、それぞれ1回ずつ鳴らす。
+        private void OnPlayerRouteConfirmed(Vector2 direction)
         {
-            // 同時予約では回転完了と進路確定の両方が同一フレームに届く。
+            if (_playing && !_paused) _player.PlaySe(_settings.RouteChange);
+        }
+
+        private void PlayTurnOnce()
+        {
             if (!_playing || _paused || _settings.Route == null) return;
             double now = AudioSettings.dspTime;
             if (_routeSoundFrame == Time.frameCount || now < _nextRouteSound) return;

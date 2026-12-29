@@ -129,6 +129,13 @@ namespace Yamamoto.Player
                 Emit(_impacts, position, Random.insideUnitCircle * 2.8f, 0.2f, 0.035f, Ice);
         }
 
+        /// <summary>体に付けたロザリオの絵を出し入れする。絵がないときは仮の十字を使う。</summary>
+        internal void ShowRosary(bool visible)
+        {
+            _cross.enabled = visible;
+            _temporaryCross.SetActive(visible && _crossSprite == null);
+        }
+
         public void StopCasting()
         {
             _clock = _particles = Opacity = _burst = 0f;

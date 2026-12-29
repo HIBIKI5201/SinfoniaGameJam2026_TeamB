@@ -9,6 +9,9 @@ namespace Yamamoto.Integration
 {
     internal static class CanteraFonts
     {
+        // うつくし明朝体では、登録はあるのに絵が空で、何も表示されない文字。
+        private const string BlankCharacters = "©®²·äé";
+
         private static TMP_FontAsset body;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -42,8 +45,21 @@ namespace Yamamoto.Integration
             asset.material.name = asset.name + " Material";
             asset.material.SetFloat("_FaceDilate", 0.085f);
             asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            FillBlanks(asset, fallback);
             Debug.Log("UI font: " + asset.name);
             return asset;
+        }
+
+        // 絵が空の文字だけ、Noto Sans JPの文字で表示する。
+        private static void FillBlanks(TMP_FontAsset asset, TMP_FontAsset fallback)
+        {
+            foreach (char c in BlankCharacters)
+            {
+                bool hasShape = asset.HasCharacter(c, false, true) &&
+                                asset.characterLookupTable[c].glyph.metrics.width > 0;
+                if (!hasShape && fallback.HasCharacter(c, false, true))
+                    asset.characterLookupTable[c] = fallback.characterLookupTable[c];
+            }
         }
 
         private static void Apply(Scene scene, LoadSceneMode mode)

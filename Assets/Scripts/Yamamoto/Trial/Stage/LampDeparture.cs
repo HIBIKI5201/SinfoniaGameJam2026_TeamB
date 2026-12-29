@@ -21,7 +21,7 @@ namespace Yamamoto.Trial
         [SerializeField, Tooltip("手を離れてから一度止まる場所")] private Transform _ahead;
 
         [Header("始めの見え方")]
-        [SerializeField, Min(0.1f), Tooltip("視野の高さの半分。通常は4")] private float _nearView = 2.2f;
+        [SerializeField, Min(0.1f), Tooltip("視野の高さの半分。通常は6")] private float _nearView = 2.2f;
         [SerializeField, Range(0f, 0.5f), Tooltip("霧が画面の端から入り込む割合")] private float _nearFogWidth = 0.45f;
         [SerializeField, Range(0f, 1f)] private float _nearFogOpacity = 0.8f;
 

@@ -86,7 +86,7 @@ namespace Yamamoto.EnemySpawn
 
         private static bool CanPlay => Time.timeScale > 0f && GameAudioController.AllowsEnemySe;
 
-        private static void Play(AudioGroup group)
+        internal static void Play(AudioGroup group)
         {
             if (!group || !CanPlay || !FindPlayer()) return;
             // 音の抽選で、弾の拡散やマップ生成の乱数を進めない。

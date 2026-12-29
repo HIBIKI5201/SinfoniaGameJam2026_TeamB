@@ -44,7 +44,7 @@ namespace Yamamoto.Player
         private readonly PlayerMovement _movement;
         private readonly GravityController _gravity;
         private readonly CanteraController _lamp;
-        private readonly CameraController _camera;
+        private readonly SafeAreaProvider _safeArea;
         private readonly float _grace;
         private readonly List<RaycastHit2D> _hits = new List<RaycastHit2D>(8);
         private readonly List<Collider2D> _overlaps = new List<Collider2D>(8);
@@ -61,7 +61,7 @@ namespace Yamamoto.Player
             _movement = box.GetComponent<PlayerMovement>();
             _gravity = box.GetComponent<GravityController>();
             _lamp = lamp;
-            _camera = camera;
+            _safeArea = camera.GetComponent<SafeAreaProvider>();
             _grace = grace;
         }
 
@@ -74,7 +74,7 @@ namespace Yamamoto.Player
             _point = _body.position;
             _velocity = _body.linearVelocity;
 
-            SafeArea before = _camera.NormalArea;
+            SafeArea before = _safeArea.ActivityArea;
             float from = _gravity.Axes.RotationAngle;
             float to = from + quarterTurns * 90f;
             float turnSeconds = _gravity.TurnSeconds(quarterTurns);

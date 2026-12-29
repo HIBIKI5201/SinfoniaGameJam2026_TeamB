@@ -73,6 +73,7 @@ namespace Yamamoto.Trial
 
         private DivineEyeController _eye;
         private GravityController _gravity;
+        private MiasmaRenderer _effects;
         private TurnDangerMark _dangerMark;
         private Vector2 _checkpointSize, _goalSize;
         private Vector2 _start; // 操作を始める場所
@@ -92,6 +93,7 @@ namespace Yamamoto.Trial
             _eye = _shooter.GetComponent<DivineEyeController>();
             _eye.DirectionConfirmed += OnRoute;
             _gravity = _shooter.GetComponent<GravityController>();
+            _effects = _camera.GetComponent<MiasmaRenderer>();
             _checkpointSize = _checkpoint.size;
             _goalSize = _goal.size;
             yield return base.Start();
@@ -193,6 +195,10 @@ namespace Yamamoto.Trial
         protected override void Update()
         {
             base.Update();
+            // 進路を練習している間は、設定がOFFでもWASDを見せる。
+            _effects.ForceRouteKeys = Playing;
+            // 曲がり角に着いてからは予約の練習なので、設定がOFFでも予約できる。
+            _eye.ForceReserveTurn = Playing && _atCorner;
             if (!Free)
             {
                 _routeChosen = false;

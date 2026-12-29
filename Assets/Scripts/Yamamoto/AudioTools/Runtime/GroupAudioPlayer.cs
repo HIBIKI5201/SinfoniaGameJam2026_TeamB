@@ -86,6 +86,13 @@ namespace Yamamoto.AudioTools
         public bool PlaySe(AudioGroup group) => PlaySe(group, -1);
 
         /// <summary>
+        ///     この一回だけ音程を変えてSEを再生する。倍率は1で元の高さ、2で1オクターブ上。
+        ///     高くするほど短くなる。同じグループの他の再生や、他のSEの音程は変わらない。
+        /// </summary>
+        public bool PlaySeWithPitch(AudioGroup group, float pitch) =>
+            float.IsFinite(pitch) && pitch > 0f && PlaySe(group, -1, pitch);
+
+        /// <summary>
         ///     出力設定にかかわらず指定グループのSEを停止する。省略時はすべてのSEを停止する。
         /// </summary>
         public void StopSe(AudioGroup group = null)
@@ -153,10 +160,10 @@ namespace Yamamoto.AudioTools
         /// <summary>
         ///     指定候補またはグループの規則で効果音を要求する。
         /// </summary>
-        private bool PlaySe(AudioGroup group, int index)
+        private bool PlaySe(AudioGroup group, int index, float pitch = 1f)
         {
             return group != null && group.Category == AudioGroup.Kind.Se &&
-                GetPlayback(true)?.PlayEffect(group, index) == true;
+                GetPlayback(true)?.PlayEffect(group, index, pitch: pitch) == true;
         }
 
         /// <summary>

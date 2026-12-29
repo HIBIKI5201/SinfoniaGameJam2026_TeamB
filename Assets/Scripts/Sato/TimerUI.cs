@@ -1,30 +1,38 @@
 using TMPro;
 using UnityEngine;
+using Yamamoto.Integration;
 
+/// <summary>本編の契約の表示。数値を集めて、試練と共通のContractHudに渡す。</summary>
 [DefaultExecutionOrder(550)]
 public class TimerUI : MonoBehaviour
 {
     [SerializeField] private GameTimer gameTimer;
-    [SerializeField] private TMP_Text timerText;
+    [SerializeField, Tooltip("もとの表示。書体の見本にして、自分は隠れる")] private TMP_Text timerText;
     [SerializeField] private ContractManager contractManager;
-    private int _seconds = -1, _left = -1;
-    private Color _color;
+    private ContractHud _view;
+
+    private void Start()
+    {
+        if (!timerText) return;
+        Transform hud = timerText.transform.parent;
+        _view = ContractHud.Create(hud, SoulManager.Instance);
+        timerText.gameObject.SetActive(false);
+        hud.Find("TimerText Panel").gameObject.SetActive(false);
+    }
 
     private void LateUpdate()
     {
-        if (!gameTimer || !timerText) return;
-        int seconds = Mathf.CeilToInt(gameTimer.UntilNext);
-        int left = contractManager ? contractManager.Remaining : gameTimer.RequiredContracts;
-        Color color = Color.white;
-        if (seconds <= 10 && contractManager)
-            color = contractManager.CanPayAtSettlement ? new Color32(255, 210, 95, 255)
-                : new Color32(255, 100, 107, 255);
-
-        if (seconds == _seconds && left == _left && color == _color) return;
-        _seconds = seconds;
-        _left = left;
-        _color = color;
-        string time = $"{seconds / 60:00}:{seconds % 60:00}";
-        timerText.text = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>次の契約まで　{time}</color>\n残り契約　{left}回";
+        if (!_view || !gameTimer || !contractManager || !SoulManager.Instance) return;
+        int have = SoulManager.Instance.CurrentSoul;
+        int need = contractManager.ContractCost;
+        _view.Show(new ContractHud.Values
+        {
+            Have = have,
+            Need = need,
+            Left = contractManager.Remaining,
+            Clock = ContractHud.ClockText(gameTimer.UntilNext),
+            ClockColor = ContractHud.ClockColor(gameTimer.UntilNext, have >= need),
+            HasScore = true
+        });
     }
 }

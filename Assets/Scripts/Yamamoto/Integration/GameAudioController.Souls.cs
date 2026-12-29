@@ -6,6 +6,7 @@ namespace Yamamoto.Integration
     public sealed partial class GameAudioController
     {
         private SoulSpawner _rewardSource;
+        private SoulManager _soulStock;
         private static GameAudioController _inGame;
 
         /// <summary>敵の SE を鳴らしてよいか。本編では Playing 中かつポーズ中でないとき。本編以外では止めない。</summary>
@@ -34,7 +35,10 @@ namespace Yamamoto.Integration
             }
             _rewardSource = SoulSpawner.Instance;
             if (_rewardSource != null) _rewardSource.BatchReleased += OnSoulBatchReleased;
+            _soulStock = SoulManager.Instance;
+            if (_soulStock != null) _soulStock.OnSoulAcquired += OnSoulAbsorbed;
             EnemyData.Died += OnEnemyDied;
+            Chest.Opened += OnChestOpened;
         }
 
         private void UnbindSouls()
@@ -42,6 +46,9 @@ namespace Yamamoto.Integration
             if (_crowAudio == this) _crowAudio = null;
             if (_inGame == this) _inGame = null;
             EnemyData.Died -= OnEnemyDied;
+            Chest.Opened -= OnChestOpened;
+            if (_soulStock != null) _soulStock.OnSoulAcquired -= OnSoulAbsorbed;
+            _soulStock = null;
             if (_rewardSource != null) _rewardSource.BatchReleased -= OnSoulBatchReleased;
             _rewardSource = null;
         }
@@ -56,6 +63,18 @@ namespace Yamamoto.Integration
                     PlayCrow(crow.DeathClip);
                 else _player.PlaySe(_settings.EnemyDeath);
             }
+        }
+
+        // 自然回復では通知されない。続けて届く間は、SoulAbsorb の最短間隔（0.2秒）でまとまる。
+        private void OnSoulAbsorbed(int amount)
+        {
+            if (_playing && !_paused) _player.PlaySe(_settings.SoulAbsorb);
+        }
+
+        private void OnChestOpened(Chest chest)
+        {
+            if (_playing && !_paused && chest.gameObject.scene == gameObject.scene)
+                _player.PlaySe(_settings.ChestOpen);
         }
 
         private void OnSoulBatchReleased()

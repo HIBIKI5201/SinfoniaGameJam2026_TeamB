@@ -163,7 +163,8 @@ namespace Yamamoto.AudioTools
         /// <summary>
         ///     SEの受付条件を先に判定し、拒否した要求で選曲順を進めない。
         /// </summary>
-        internal bool PlayEffect(AudioGroup group, int index, bool loop = false, float fadeIn = 0f)
+        internal bool PlayEffect(AudioGroup group, int index, bool loop = false, float fadeIn = 0f,
+            float pitch = 1f)
         {
             if (loop)
             {
@@ -198,6 +199,7 @@ namespace Yamamoto.AudioTools
             Voice effect = CreateVoice(group, selected);
             effect.IsLoop = loop;
             effect.Source.loop = loop;
+            effect.Source.pitch = pitch; // 再生口は1回ごとに作るので、次の音には残らない
             if (loop) effect.LoopLevel.Begin(1f, fadeIn);
             SetWeight(effect, loop ? effect.LoopLevel.Value : 1f);
             effect.Source.Play();

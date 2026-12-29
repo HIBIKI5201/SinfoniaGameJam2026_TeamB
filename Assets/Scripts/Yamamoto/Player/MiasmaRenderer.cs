@@ -1,4 +1,5 @@
 using UnityEngine;
+using Yamamoto.Integration;
 
 namespace Yamamoto.Player
 {
@@ -15,6 +16,8 @@ namespace Yamamoto.Player
         public CanteraIndicatorSettings Indicator => _indicator;
         public Vector4 Warning { get; private set; }
         internal Vector3 DebugLines { get; set; }
+        /// <summary>設定がOFFでも進路のキーを出す。進路の練習中だけ使い、設定の保存値は変えない。</summary>
+        internal bool ForceRouteKeys { get; set; }
 
         private CameraController _view;
         private DivineEyeController _eye;
@@ -26,6 +29,7 @@ namespace Yamamoto.Player
         private ParticleSystem _lights;
         private CanteraAura _aura, _outer;
         private DirectionVfx _directions;
+        private RouteKeyLabels _keys;
         private GravityController _gravity;
         private BoxCollider2D _player;
         private PlayerDamageVfx _damage;
@@ -43,6 +47,7 @@ namespace Yamamoto.Player
             _outer = new CanteraAura(transform, _indicator, true);
             _material = new Material(_shader);
             _directions = new DirectionVfx(_material, _indicator);
+            _keys = new RouteKeyLabels(transform, _indicator);
             _mesh = new Mesh
             {
                 name = "Activity area",
@@ -135,6 +140,7 @@ namespace Yamamoto.Player
             _aura?.Clear();
             _outer?.Clear();
             _directions?.Clear(_eye != null ? _eye.DirectionChanges : 0);
+            _keys?.Hide();
             Warning = Vector4.zero;
         }
 
@@ -163,6 +169,15 @@ namespace Yamamoto.Player
         // 試練でまだ解禁していない能力の輪と矢印は描かない。本編ではGateがないので、いつも描く。
         private bool Shows(PlayerAbility ability) =>
             _controls == null || _controls.Gate == null || _controls.Gate.Allows(ability);
+
+        // 選べない間は隠す。ポーズ中は下の描画が止まるので、その前に呼ぶ。
+        private void DrawRouteKeys()
+        {
+            bool wanted = GameOptions.ShowRouteKeys || ForceRouteKeys;
+            if (wanted && _eye.CanSelectRoute && Shows(PlayerAbility.Route))
+                _keys.Draw(_view.ScreenAxes, _lamp.MoveDirection, _eye.RoutePreview, _view.CurrentOrthographicSize / 540f);
+            else _keys.Hide();
+        }
 
         private static Vector2 Axis(float angle)
         {
@@ -200,9 +215,10 @@ namespace Yamamoto.Player
         }
 
         // 危険警告とは別に、回転後の画面基準の距離だけで各辺の濃さを決める。
-        private void DrawEdgeFog(SafeArea area, float dt)
+        private void DrawEdgeFog(SafeArea area, float dt, bool shrunk)
         {
-            if (!_mist.edgeFogEnabled || _eye.IsDivineEyeActive || _view.Zoom > 1f)
+            // 縮んでいる間は枠の外を霧で覆うので、画面端の霧は重ねない。
+            if (!_mist.edgeFogEnabled || _eye.IsDivineEyeActive || _view.Zoom > 1f || shrunk)
             {
                 _material.SetVector("_EdgeOpacity", Vector4.zero);
                 _material.SetVector("_EdgeFog", Vector4.zero);
@@ -229,6 +245,7 @@ namespace Yamamoto.Player
                 if (_panel.enabled) ClearEffects();
                 return;
             }
+            DrawRouteKeys();
             if (_panel.enabled && !_eye.ViewMoves) return;
             var frame = _detector.Frame;
             if (frame.Current.Height <= 0) return;
@@ -253,12 +270,14 @@ namespace Yamamoto.Player
             Vector2 previous = Axis(area.RotationAngle - frame.Previous.RotationAngle);
             Vector2 target = Axis(area.RotationAngle - frame.Target.RotationAngle);
             Warning = Strength(frame);
-            DrawEdgeFog(area, dt);
+            // 判定に使った枠が通常視野より小さい＝幽霊が憑依中。
+            bool shrunk = area.Height < _view.NormalArea.Height - 0.01f;
+            DrawEdgeFog(area, dt, shrunk);
             var axes = _view.ScreenAxes;
             var dir = _lamp.MoveDirection;
-            // 金は確定後の画面方向、紫は今見ている地形に対する重力の向き。
-            Vector2 route = _eye.RoutePreview;
-            if (route != Vector2.zero) dir = axes.ScreenToWorld(route);
+            // 金は選んだ通路、紫は重力の向き。どちらも今見ている地形に対して示す。
+            Vector2 route = _eye.PlannedRoute;
+            if (route != Vector2.zero) dir = route;
             Vector2 down = Quaternion.Euler(0, 0, 90f * _eye.PlannedTurns) * Vector2.down;
             Vector2 delta = _detector.PlayerCenter - (Vector2)_view.transform.position;
             Vector2 hero = new Vector2(Vector2.Dot(delta, axes.RightDirection), Vector2.Dot(delta, axes.UpDirection));
@@ -278,7 +297,7 @@ namespace Yamamoto.Player
                 _material.SetVector("_Damage", Vector4.zero);
                 _material.SetVector("_Hero", Vector4.zero);
             }
-            _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 ? 1 : 0, _flow));
+            _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 || shrunk ? 1 : 0, _flow));
             _material.SetVector("_Angles", new Vector4(previous.x, previous.y, target.x, target.y));
             _material.SetVector("_Warning", Warning);
             _material.SetVector("_Arrow", new Vector4(Vector2.Dot(dir, axes.RightDirection),
@@ -301,6 +320,7 @@ namespace Yamamoto.Player
         private void OnDestroy()
         {
             Detach();
+            _keys.Dispose();
             Destroy(_material);
             Destroy(_mesh);
             Destroy(_mist);

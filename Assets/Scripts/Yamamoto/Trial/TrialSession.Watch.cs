@@ -238,7 +238,9 @@ namespace Yamamoto.Trial
         {
             if (!Stage.IsPractice || Stage.task == TrialTask.PracticeContract || Stage.refillSouls <= 0) return;
             int amount = Mathf.Max(Stage.refillSouls, cost);
+            Refilling = true;
             _souls.AddSoul(amount);
+            Refilling = false;
             Notify(TrialNoticeKind.SoulsRefilled, _hitEnemy ? amount : -amount);
         }
 

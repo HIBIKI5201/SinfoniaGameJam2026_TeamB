@@ -77,7 +77,7 @@ namespace Yamamoto.Player
             }
             else
             {
-                SafeArea area = _camera.NormalArea;
+                SafeArea area = _camera.GetComponent<SafeAreaProvider>().ActivityArea;
                 bool vertical = side.y != 0f;
                 float half = (vertical ? area.Height : area.Width) * 0.5f;
                 mark.sprite = _plain;

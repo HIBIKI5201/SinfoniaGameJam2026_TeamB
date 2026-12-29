@@ -1,48 +1,50 @@
+using System.Collections;
 using UnityEngine;
-using TMPro;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 using Yamamoto.Integration;
 
 public class ResultUI : MonoBehaviour
 {
-    [SerializeField] private TMP_Text resultTitle;
-    [SerializeField] private TMP_Text scoreText;
-    [SerializeField] private TMP_Text reasonText;
-    [SerializeField] private MenuNavigation menu;
-    [SerializeField] private Button retry, title;
-    [SerializeField] private string titleSceneName = "TitleScene";
-    private bool leaving;
+    // ゲーム中の連打のまま押さないよう、画面が出てから操作を受けるまでの時間（秒）。
+    private const float DefeatDelay = 0.5f;
+    private const float ClearDelay = 0.3f;
 
-    private void Start()
+    [SerializeField] private MenuNavigation menu;
+    [SerializeField] private string titleSceneName = "TitleScene";
+    private ResultView view;
+    private CanvasGroup group;
+    private bool ready, leaving;
+
+    // 書体の差し替え（CanteraFonts）はAwakeの後なので、ここで作った文字にも効く。
+    private void Awake()
     {
-        Cursor.visible = true;
-        resultTitle.text = ResultData.IsClear ? "GAME CLEAR!" : "GAME OVER";
-        reasonText.gameObject.SetActive(!ResultData.IsClear);
-        reasonText.text = ResultData.Reason switch
-        {
-            DefeatReason.Life => "ライフがなくなりました。",
-            DefeatReason.Contract => "契約に必要なソウルが不足しました。",
-            DefeatReason.Miasma => "瘴気に飲み込まれました。",
-            _ => ""
-        };
-        scoreText.text = MenuNavigation.Summary(ResultData.Difficulty, ResultData.TotalScore,
-            ResultData.ElapsedTime, ResultData.ContractSuccessCount, ResultData.RequiredContracts);
-        if (ResultData.Rank > 0) ShowRanking();
-        menu.Show(0, retry, title);
+        // Sceneにある以前の表示は使わず、非表示のまま残す。背景の色だけを引き継ぐ。
+        foreach (Transform other in transform.parent)
+            if (other != transform) other.gameObject.SetActive(false);
+        view = Instantiate(Resources.Load<ResultView>("ResultView"), transform.parent, false);
+        group = view.GetComponent<CanvasGroup>();
     }
 
-    private void ShowRanking()
+    private IEnumerator Start()
     {
-        // サマリー枠とボタンの間に既存の見出しと同じ書体で表示。
-        var label = Instantiate(resultTitle, resultTitle.transform.parent);
-        label.name = "RankingResult";
-        label.rectTransform.anchoredPosition = new Vector2(0, -188);
-        label.rectTransform.sizeDelta = new Vector2(812, 72);
-        label.fontSize = 36;
-        string record = ResultData.IsNewRecord ? "<b>NEW RECORD!</b>　　" : "";
-        label.text = $"{record}ランキング 第{ResultData.Rank}位";
+        Time.timeScale = 1;
+        Cursor.visible = true;
+        view.Retry.onClick.AddListener(Retry);
+        view.Title.onClick.AddListener(ReturnToTitle);
+        view.Show();
+        // 敗北は再挑戦、クリアはタイトルへを選んでおく。
+        menu.Show(ResultData.IsClear ? 1 : 0, view.Retry, view.Title);
+
+        // 待つ間は、キーもマウスも受けない。
+        menu.enabled = false;
+        group.blocksRaycasts = false;
+        var interlude = FindFirstObjectByType<ReturnInterlude>();
+        while (interlude != null) yield return null;
+        yield return new WaitForSecondsRealtime(ResultData.IsClear ? ClearDelay : DefeatDelay);
+        menu.enabled = true;
+        group.blocksRaycasts = true;
+        ready = true;
     }
 
     private void Update()
@@ -55,7 +57,7 @@ public class ResultUI : MonoBehaviour
 
     private void Load(string scene)
     {
-        if (leaving) return;
+        if (!ready || leaving) return;
         leaving = true;
         menu.Hide();
         SceneManager.LoadScene(scene);

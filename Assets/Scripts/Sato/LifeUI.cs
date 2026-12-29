@@ -20,8 +20,20 @@ public class LifeUI : MonoBehaviour
 
     private void Start()
     {
+        PlaceAtBottomLeft();
         UpdateLifeUI(lifeManager.RemainingLives);
         lifeManager.OnLifeChanged += UpdateLifeUI;
+    }
+
+    // 左上はポーズと操作説明のボタンが使うので、左下に出す。
+    private void PlaceAtBottomLeft()
+    {
+        var text = lifeText.rectTransform;
+        var panel = text.parent.Find("LifeText Panel") as RectTransform;
+        if (!panel) return;
+        const float margin = 24f;
+        panel.anchorMin = panel.anchorMax = text.anchorMin = text.anchorMax = Vector2.zero;
+        panel.anchoredPosition = text.anchoredPosition = panel.sizeDelta * 0.5f + new Vector2(margin, margin);
     }
 
     private void UpdateLifeUI(int lives)

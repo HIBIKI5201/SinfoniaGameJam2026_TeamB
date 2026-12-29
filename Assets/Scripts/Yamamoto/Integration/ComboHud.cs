@@ -1,112 +1,92 @@
-using System.Globalization;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using Yamamoto.AudioTools;
 
 namespace Yamamoto.Integration
 {
-    /// <summary>本編のライフ表示直下に、現在の連続撃破数・報酬倍率・残り時間を表示する。</summary>
+    /// <summary>
+    /// 連続撃破の表示。敵を倒した場所に「2Combo!」と一時的に出し、5の倍数では音も鳴らす。
+    /// 撃破の通知を受け取って見せるだけで、コンボの判定と倍率の計算は ComboManager が行う。
+    /// </summary>
     public sealed class ComboHud : MonoBehaviour
     {
-        private ComboManager combo;
-        private RectTransform panel;
-        private TMP_Text count, rate;
-        private Image gauge;
-        private int previousCount = -1;
-        private float previousRate = -1f;
+        private const int MilestoneStep = 5; // この倍数で音を足す
+        private const int RaiseSemitones = 2, MaxSemitones = 12; // 節目ごとに上げる半音の数と、その上限
+
+        private readonly List<ComboPopup> _popups = new List<ComboPopup>();
+        private ComboManager _combo;
+        private TMP_FontAsset _font;
+        private Material _outline, _glow;
+        private AudioGroup _milestoneSe;
+        private GroupAudioPlayer _audio;
 
         public void Bind(ComboManager source)
         {
-            combo = source;
-            if (panel) return;
+            _combo = source;
+            if (_font) return;
 
-            Transform hud = null;
+            // 書体は、HUDにもとからある「Soul Text」に合わせる。
             foreach (var root in gameObject.scene.GetRootGameObjects())
             {
-                if (root.name == "Canvas" && (hud = root.transform.Find("HUD"))) break;
+                var soul = root.name == "Canvas" ? root.transform.Find("HUD/Soul Text") : null;
+                if (!soul || !soul.TryGetComponent(out TMP_Text text)) continue;
+                _font = text.font;
+                break;
             }
-            if (!hud) return;
-            var life = hud.Find("LifeText Panel") as RectTransform;
-            var soul = hud.Find("Soul Text");
-            if (!life || !soul || !soul.TryGetComponent(out TMP_Text template)) return;
-
-            panel = Instantiate(life, hud);
-            panel.name = "ComboPanel";
-            panel.gameObject.SetActive(false);
-            panel.anchoredPosition = life.anchoredPosition - new Vector2(0, life.sizeDelta.y + 12);
-            panel.GetComponent<Image>().color = new Color32(11, 18, 35, 182);
-
-            var gold = new Color32(255, 219, 133, 255);
-            count = Label("ComboCount", template.font, 26, 46, 40, new Color32(255, 250, 230, 255));
-            rate = Label("ComboRate", template.font, -14, 34, 28, gold);
-            var track = Bar("ComboTrack", panel, new Color32(255, 239, 190, 55));
-            track.rectTransform.anchoredPosition = new Vector2(0, -40);
-            track.rectTransform.sizeDelta = new Vector2(224, 7);
-            gauge = Bar("ComboGauge", track.transform, gold);
-            gauge.type = Image.Type.Filled;
-            gauge.fillMethod = Image.FillMethod.Horizontal;
-            gauge.rectTransform.anchorMin = Vector2.zero;
-            gauge.rectTransform.anchorMax = Vector2.one;
-            gauge.rectTransform.sizeDelta = Vector2.zero;
+            if (!_font) return;
+            _outline = ComboPopup.OutlineMaterial(_font);
+            _glow = ComboPopup.GlowMaterial(_font);
+            _milestoneSe = Resources.Load<AudioGroup>("ComboMilestone");
         }
 
-        private TMP_Text Label(string label, TMP_FontAsset font, float y, float height, float size, Color color)
-        {
-            var text = new GameObject(label, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-            text.rectTransform.SetParent(panel, false);
-            text.rectTransform.anchoredPosition = new Vector2(0, y);
-            text.rectTransform.sizeDelta = new Vector2(246, height);
-            text.raycastTarget = false;
-            text.font = font;
-            text.alignment = TextAlignmentOptions.Center;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.fontSizeMax = text.fontSize = size;
-            text.fontSizeMin = size * 0.72f;
-            text.enableAutoSizing = true;
-            text.color = color;
-            return text;
-        }
-
-        private static Image Bar(string label, Transform parent, Color color)
-        {
-            var image = new GameObject(label, typeof(RectTransform)).AddComponent<Image>();
-            image.rectTransform.SetParent(parent, false);
-            image.raycastTarget = false;
-            image.color = color;
-            return image;
-        }
-
-        private void LateUpdate()
-        {
-            if (!panel) return;
-            bool visible = combo && combo.ComboCount >= combo.HudThreshold && combo.ComboCount > 0;
-            if (panel.gameObject.activeSelf != visible) panel.gameObject.SetActive(visible);
-            if (!visible) return;
-
-            if (previousCount != combo.ComboCount)
-            {
-                previousCount = combo.ComboCount;
-                count.text = $"{previousCount} COMBO";
-            }
-            if (previousRate != combo.Multiplier)
-            {
-                previousRate = combo.Multiplier;
-                rate.text = "SOUL ×" + previousRate.ToString("0.0", CultureInfo.InvariantCulture);
-            }
-            float remaining = Mathf.Clamp01(1f - combo.ComboTimer / Mathf.Max(0.001f, combo.ComboMaxTimer));
-            gauge.fillAmount = remaining;
-            // Sprite なしの Image は塗りつぶし量が反映されないので右端も合わせる。
-            gauge.rectTransform.anchorMax = new Vector2(remaining, 1f);
-        }
+        private void OnEnable() => EnemyData.Died += OnEnemyDied;
 
         private void OnDisable()
         {
-            if (panel) panel.gameObject.SetActive(false);
+            EnemyData.Died -= OnEnemyDied;
+            foreach (var popup in _popups)
+                if (popup) Destroy(popup.gameObject);
+            _popups.Clear();
         }
 
         private void OnDestroy()
         {
-            if (panel) Destroy(panel.gameObject);
+            Destroy(_outline);
+            Destroy(_glow);
+        }
+
+        // 回数を足した後に届くので、ComboCount はこの敵を含んでいる。
+        private void OnEnemyDied(EnemyData enemy)
+        {
+            if (!_combo || enemy.Combo != _combo) return; // コンボを数えない練習の敵など
+            int count = _combo.ComboCount;
+            if (count < Mathf.Max(2, _combo.HudThreshold)) return;
+
+            if (count % MilestoneStep == 0) PlayMilestone(count / MilestoneStep);
+            if (_font && Camera.main) ShowPopup(enemy.transform.position, count);
+        }
+
+        // 5で元の高さ、10、15…と進むほど高くなる。回数から決めるので、コンボが切れれば次は元の高さに戻る。
+        private void PlayMilestone(int number)
+        {
+            int semitones = Mathf.Min((number - 1) * RaiseSemitones, MaxSemitones);
+            if (!_audio) _audio = FindFirstObjectByType<GroupAudioPlayer>();
+            if (_audio) _audio.PlaySeWithPitch(_milestoneSe, Mathf.Pow(2f, semitones / 12f));
+        }
+
+        private void ShowPopup(Vector3 point, int count)
+        {
+            var latest = ComboPopup.Create(Camera.main, _font, _outline, _glow, point, count);
+            // 文字が重なる古い表示は消し、最新の回数だけを残す。離れていれば両方見せる。
+            for (int i = _popups.Count - 1; i >= 0; i--)
+            {
+                var old = _popups[i];
+                if (old && !old.Overlaps(latest)) continue;
+                if (old) Destroy(old.gameObject);
+                _popups.RemoveAt(i);
+            }
+            _popups.Add(latest);
         }
     }
 }

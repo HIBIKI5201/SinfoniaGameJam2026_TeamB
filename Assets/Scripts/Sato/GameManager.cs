@@ -148,7 +148,10 @@ public class GameManager : MonoBehaviour
 
         ChangeState(isClear ? GameState.Clear : GameState.GameOver);
 
-        if (!StaysInScene) SceneManager.LoadScene("ResultScene");
+        if (StaysInScene) return;
+        // クリアのときだけ、帰還の演出をはさんでから移る。
+        if (isClear) ReturnInterlude.Play("ResultScene");
+        else SceneManager.LoadScene("ResultScene");
     }
 
     // 状態変更

@@ -7,7 +7,7 @@ public class CountdownManager : MonoBehaviour
     [SerializeField] private TMP_Text countdownText;
     [SerializeField] private GameManager gameManager;
 
-    private bool _started;
+    private bool _started, _showingGo;
     public void Begin()
     {
         if (_started) return;
@@ -17,6 +17,13 @@ public class CountdownManager : MonoBehaviour
 
     public void ShowError(string message) => countdownText.text = message;
 
+    // ポーズでHUDごと隠れると、下のCountDownは途中で止まる。GO!が残らないように、隠す前に消す。
+    public void HideGo()
+    {
+        if (_showingGo) countdownText.text = "";
+        _showingGo = false;
+    }
+
     private IEnumerator CountDown()
     {
         countdownText.gameObject.SetActive(true);
@@ -25,9 +32,10 @@ public class CountdownManager : MonoBehaviour
         yield return new WaitForSeconds(1f);
 
         countdownText.text = "GO!";
+        _showingGo = true;
         gameManager.StartGame();
         yield return new WaitForSeconds(1f);
 
-        countdownText.text = "";
+        HideGo();
     }
 }
