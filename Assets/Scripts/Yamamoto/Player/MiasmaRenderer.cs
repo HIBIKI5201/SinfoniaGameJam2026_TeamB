@@ -29,6 +29,7 @@ namespace Yamamoto.Player
         private GravityController _gravity;
         private BoxCollider2D _player;
         private PlayerDamageVfx _damage;
+        private PlayerMovementInput _controls;
         private float _confirmed, _blink, _flow, _edgeFlow, _emission;
         private uint _sequence;
 
@@ -90,6 +91,7 @@ namespace Yamamoto.Player
             _gravity = eye.GetComponent<GravityController>();
             _player = eye.GetComponent<BoxCollider2D>();
             _damage = eye.GetComponent<PlayerDamageVfx>();
+            _controls = eye.GetComponent<PlayerMovementInput>();
             _gravity.TurnStarted += _directions.Turn;
             var shared = _eye.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
             _lights.GetComponent<ParticleSystemRenderer>().sharedMaterial = shared;
@@ -158,6 +160,10 @@ namespace Yamamoto.Player
             }
         }
 
+        // 試練でまだ解禁していない能力の輪と矢印は描かない。本編ではGateがないので、いつも描く。
+        private bool Shows(PlayerAbility ability) =>
+            _controls == null || _controls.Gate == null || _controls.Gate.Allows(ability);
+
         private static Vector2 Axis(float angle)
         {
             float rad = angle * Mathf.Deg2Rad;
@@ -223,7 +229,7 @@ namespace Yamamoto.Player
                 if (_panel.enabled) ClearEffects();
                 return;
             }
-            if (_panel.enabled && !_eye.CanOperate) return;
+            if (_panel.enabled && !_eye.ViewMoves) return;
             var frame = _detector.Frame;
             if (frame.Current.Height <= 0) return;
             _panel.enabled = true;
@@ -233,12 +239,13 @@ namespace Yamamoto.Player
             _flow += dt * _mist.flow;
             float size = _view.CurrentOrthographicSize;
             _panel.transform.localScale = new Vector3(size * CameraController.GameAspect, size, 1);
-            _aura.Tick(_lamp.transform.position, size / 540f, _eye.DirectionReady, dt);
+            bool showRoute = Shows(PlayerAbility.Route);
+            _aura.Tick(_lamp.transform.position, size / 540f, showRoute && _eye.DirectionReady, dt);
             _material.SetVector("_Options", new Vector4(_indicator.optionSize,
                 _indicator.optionOpacity * _aura.OptionVisibility, _indicator.auraRadius, _indicator.auraWidth));
             SetTint("_Halo", _indicator.auraColor, _aura.RingOpacity);
             _material.SetFloat("_Recovery", _aura.Pulse);
-            _outer.Tick(_lamp.transform.position, size / 540f, _eye.GravityReady, dt);
+            _outer.Tick(_lamp.transform.position, size / 540f, Shows(PlayerAbility.Gravity) && _eye.GravityReady, dt);
             SetTint("_Violet", _indicator.gravityColor, _outer.RingOpacity);
             _material.SetVector("_Outer", new Vector4(_indicator.gravityRadius, _indicator.gravityWidth, _outer.Pulse, 0));
             float scale = 270f / size;
@@ -282,7 +289,9 @@ namespace Yamamoto.Player
             SetTint("_Mist", _mist.mist, _mist.darkness);
             SetTint("_Border", _mist.edge, _mist.thickness);
             SetTint("_Red", _mist.warning, 2 * _mist.warningFraction);
-            SetTint("_Gold", _indicator.gold, active ? _indicator.enlargedOpacity : _indicator.opacity);
+            // 色は灯の明滅にも使うので、隠すときは矢印の濃さだけを0にする。
+            float arrowOpacity = active ? _indicator.enlargedOpacity : _indicator.opacity;
+            SetTint("_Gold", _indicator.gold, showRoute ? arrowOpacity : 0f);
             _confirmed = Mathf.Max(0, _confirmed - dt);
             _blink = Mathf.Max(0, _blink - dt);
         }

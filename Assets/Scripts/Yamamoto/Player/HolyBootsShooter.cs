@@ -10,6 +10,17 @@ namespace Yamamoto.Player
         public bool Sustained { get; private set; }
         private double _due;
         private double _cooldown;
+        private double _started;
+        private bool _fromJump;
+
+        /// <summary>反動の強さ。0が空中の初弾、1が通常の連射。発射間隔に左右されないよう経過時間で決める。</summary>
+        public float Strength(double now, float rampSeconds)
+        {
+            // ジャンプからの長押しは既に上昇中なので、最初から通常の強さでつなぐ。
+            if (_fromJump) return 1f;
+            if (!Repeating) return 0f;
+            return rampSeconds <= 0f ? 1f : (float)Math.Min(1.0, (now - _started) / rampSeconds);
+        }
 
         public bool Ready(PlayerCommands input, bool grounded, bool jumped, double now, HolyBootsSettings settings)
         {
@@ -17,6 +28,7 @@ namespace Yamamoto.Player
             if (input.BootsPressed && (!grounded || (jumped && input.BootsHeld)))
             {
                 _armed = true;
+                _fromJump = jumped;
                 Repeating = Sustained = false;
                 _due = Math.Max(_cooldown, now + (jumped ? settings.jumpDelay : 0));
             }
@@ -26,6 +38,7 @@ namespace Yamamoto.Player
         public void Fired(double now, double interval)
         {
             // 0.25秒は物理12.5刻み。遅れを次の期限に累積させず、一度に複数発も出さない。
+            if (!Repeating) _started = now;
             _cooldown = now + interval;
             _due = now - _due >= interval ? _cooldown : _due + interval;
             Sustained = Repeating;
@@ -35,6 +48,7 @@ namespace Yamamoto.Player
         public void Insufficient(double now)
         {
             Repeating = Sustained = false;
+            _fromJump = false;
             _due = now;
         }
 

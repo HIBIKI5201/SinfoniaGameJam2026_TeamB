@@ -19,10 +19,17 @@ namespace Yamamoto.Player
         public bool Notified { get; private set; }
         public bool Running { get; private set; }
         public event Action<MiasmaDetector> OutOfBoundsRequested;
+        /// <summary>今回の場外で、体が外へ出た瞬間に無敵だったか。猶予中に無敵が切れても残す。</summary>
+        public bool ProtectedAtExit { get; private set; }
+        /// <summary>そのときの無敵が、場外復帰で付いたものだったか。</summary>
+        public bool RecoveryProtectedAtExit { get; private set; }
+        internal CanteraController Lamp => _lamp;
 
         private SafeAreaProvider _area;
         private BoxCollider2D _player;
         private CanteraController _lamp;
+        private PlayerDamageReceiver _receiver;
+        private bool _exited;
         private float _outside;
 
         private void Awake()
@@ -35,14 +42,36 @@ namespace Yamamoto.Player
         {
             _player = player;
             _lamp = lamp;
-            Notified = false;
-            _outside = 0f;
+            _receiver = player != null ? player.GetComponent<PlayerDamageReceiver>() : null;
+            Rearm();
             IsInside = true;
             DangerAfterTurn = false;
             Running = true;
         }
 
         public void EndPlay() => Running = false;
+
+        /// <summary>復帰の後に、次の場外をもう一度通知できるようにする。</summary>
+        internal void Rearm()
+        {
+            Notified = false;
+            ResetExit();
+        }
+
+        private void ResetExit()
+        {
+            _outside = 0f;
+            _exited = ProtectedAtExit = RecoveryProtectedAtExit = false;
+        }
+
+        private void RecordExit()
+        {
+            if (_exited) return;
+            _exited = true;
+            if (_receiver == null) return;
+            ProtectedAtExit = _receiver.IsInvincible;
+            RecoveryProtectedAtExit = _receiver.IsRecoveryProtection;
+        }
 
         private void LateUpdate()
         {
@@ -55,7 +84,9 @@ namespace Yamamoto.Player
             IsInside = Frame.Current.Overlaps(_player) || (Frame.Turning && Frame.Previous.Overlaps(_player));
             DangerAfterTurn = Frame.Turning && !Frame.Target.Overlaps(_player);
             if (Notified) return;
-            if (IsInside) { _outside = 0f; return; }
+            // 重力の回転中は数えず、完了してから0秒で数え直す。
+            if (IsInside || Frame.Turning) { ResetExit(); return; }
+            RecordExit();
             _outside += Time.deltaTime;
             if (_outside + 0.000001f < _settings.graceSeconds) return;
             Notified = true;

@@ -316,12 +316,19 @@ namespace Yamamoto.Tests
                 settings.repeatImpulse = _defaults.repeatImpulse;
                 settings.minimumUp = _defaults.minimumUp;
                 settings.maximumUp = _defaults.maximumUp;
+                settings.firstMinimumUp = _defaults.firstMinimumUp;
+                settings.firstMaximumUp = _defaults.firstMaximumUp;
+                settings.rampSeconds = _defaults.rampSeconds;
                 return;
             }
             settings.firstImpulse = first;
             settings.repeatImpulse = Mathf.Max(_defaults.repeatImpulse, top - first + 29.43f * h * Mathf.Ceil(steps));
             settings.minimumUp = repeat ? Mathf.Min(first, top) : first;
             settings.maximumUp = repeat ? top : Mathf.Max(first, top);
+            // 比較用の強さは、初弾の抑制を入れる前の計算のまま試す。
+            settings.firstMinimumUp = first;
+            settings.firstMaximumUp = Mathf.Max(first, top);
+            settings.rampSeconds = 0f;
         }
 
         private void Update()

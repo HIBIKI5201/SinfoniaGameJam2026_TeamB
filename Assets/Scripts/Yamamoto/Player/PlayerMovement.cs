@@ -13,7 +13,7 @@ namespace Yamamoto.Player
         public PlayerAxes Axes => _gravity.Axes;
 
         /// <summary>現在の上方向に体を支えている地形があるか。</summary>
-        public bool IsGrounded => isActiveAndEnabled && !_turnPending && !_jumpStarted && HasSupport(Axes);
+        public bool IsGrounded => isActiveAndEnabled && !Hanging && !_turnPending && !_jumpStarted && HasSupport(Axes);
 
         /// <summary>通常移動を制限する。被弾中の正当なジャンプは許可する。</summary>
         public bool IsMovementLocked { get; private set; }
@@ -48,6 +48,8 @@ namespace Yamamoto.Player
         private bool CanLeaveFloor => !_airborneJump && !_recoil && _knockback == Vector2.zero;
         public float BufferRemaining => _buffer;
         internal float SeamDistance => _seamDistance;
+        internal float GravityAcceleration => _gravityAcceleration;
+        internal float AirDeceleration => _airDeceleration;
         public float LastStepHeight { get; private set; }
         public bool Recoiling => _recoil;
 
@@ -55,6 +57,27 @@ namespace Yamamoto.Player
         internal event System.Action<bool> Jumped;
 
         private bool _damageLock;
+
+        /// <summary>つかまり蔦の処理。プレイヤーに付いていなければnull。</summary>
+        internal PlayerVineGrab Vine { get; set; }
+        /// <summary>蔦につかまっている間は、移動・重力・ジャンプの通常処理を止める。</summary>
+        internal bool Hanging => Vine != null && Vine.Holding;
+
+        /// <summary>つかまる前の移動・反動・ジャンプの権利を残さない。</summary>
+        internal void BeginHang()
+        {
+            HorizontalInput = 0f;
+            _knockback = Vector2.zero;
+            _damageImpulse = false;
+            ResetHover();
+            ClearJumpInput();
+            _recoil = _jumpStarted = false;
+            // 手を離した後に、歩いて離地したときのジャンプ猶予を与えない。
+            _airborneJump = true;
+        }
+
+        /// <summary>手を離した直後に、地上と同じ強さで1回だけ跳ぶ。</summary>
+        internal void JumpFromVine() => Jump();
 
         internal void LockForDamage()
         {
@@ -67,7 +90,7 @@ namespace Yamamoto.Player
         }
 
         private bool AcceptsJump => isActiveAndEnabled && (!IsMovementLocked || _damageLock) && Time.timeScale > 0f &&
-            !_gravity.IsRotating && !_gravity.IsDivineEyeActive && !_turnPending &&
+            !_gravity.IsRotating && !_gravity.IsDivineEyeActive && !_turnPending && !Hanging &&
             (_shooter == null || !_shooter.Ended);
 
         // TryJump は従来どおり即時の成否を返す。先行入力は押下イベントからだけ登録する。
@@ -334,6 +357,18 @@ namespace Yamamoto.Player
             ResetMotionState();
         }
 
+        /// <summary>場外復帰用。向きを変えず、速度0で指定位置に置く。</summary>
+        internal void PlaceAt(Vector2 point)
+        {
+            transform.position = new Vector3(point.x, point.y, transform.position.z);
+            _body.position = point;
+            _body.linearVelocity = Vector2.zero;
+            _body.angularVelocity = 0f;
+            HorizontalInput = 0f;
+            ResetKnockback();
+            Physics2D.SyncTransforms();
+        }
+
         private void LimitKnockback()
         {
             Vector2 actual = _body.linearVelocity;
@@ -398,6 +433,7 @@ namespace Yamamoto.Player
         private void FixedUpdate()
         {
             ApplyRadius();
+            if (Hanging) return;
             // 接触で失った外力を先に除き、同じ方向の再加速をノックバックと誤認しない。
             if (_knockback != Vector2.zero) LimitKnockback();
             LastStepHeight = 0f;

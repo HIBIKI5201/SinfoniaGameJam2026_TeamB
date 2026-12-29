@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60371488d8cd18d47b474f6aca0c288c, type: 3}
+  m_Name: RecoverySettings
+  m_EditorClassIdentifier: Assembly-CSharp::Yamamoto.Player.RecoverySettings
+  transferSeconds: 0.5
+  protectionSeconds: 1.5
+  edgeMargin: 0.5
+  lookAheadSeconds: 1.5
+  enemyClearance: 0.5
+  lightSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  lightColor: {r: 1, g: 0.8, b: 0.3, a: 0.95}
+  lightCount: 32
+  lightScale: 0.115
+  arc: 0.18
+  dissolveSe: {fileID: 11400000, guid: 0af1de0948b336d47b1ab513e3bead0b, type: 2}
+  rebuildSe: {fileID: 11400000, guid: 9122218efbd42bc4d92c22649d095605, type: 2}
