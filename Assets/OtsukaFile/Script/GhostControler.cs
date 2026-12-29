@@ -30,12 +30,13 @@ public class GhostControler : MonoBehaviour
             if(_timer < _maxTimer)
             {
                 _timer += Time.fixedDeltaTime;
-                //transform.position = _cantera.transform.position;
                 transform.position = Vector2.MoveTowards(transform.position, _cantera.transform.position, 0.1f);
             }
             else
             {
+                //幽霊が離れる時
                 SetCentor();
+                ReturnAreaScale();
                 _isChase = false;
             }
         }
@@ -51,6 +52,8 @@ public class GhostControler : MonoBehaviour
         {
             if(!_isChase)
             {
+                //幽霊が追従し始める時
+                GetAreaScale();
                 Chase();
             }
         }
@@ -81,6 +84,8 @@ public class GhostControler : MonoBehaviour
     public void AttachGhost(GhostControler ghost)
     {
         // 同じ個体を二重に数えないよう、集合に追加する
+        // AIに報告:幽霊を重ねるのではなく重なった方の幽霊のHPを重ねられたほう（isChase）
+        //の幽霊に渡す方にした。
         if (ghost._isChase)
         {
             ghost.gameObject.GetComponent<EnemyData>().ChangeHealth(_enemyData.CurrentHP);
@@ -90,6 +95,13 @@ public class GhostControler : MonoBehaviour
     // 安全範囲を計算するとき
     public void GetAreaScale()
     {
-        // 1体以上残っている間は縮小倍率、0体なら通常倍率を返す
+        // AIに報告:ここがわからないからカメラの画角はそのままに。セーフエリアを狭めたい。
+        // 画角内で、セーフエリアじゃないところは瘴気の見た目をおいてほしい。
+        // ここにはその処理を書いてほしい。
+    }
+    public void ReturnAreaScale()
+    {
+        // AIに報告:ここにセーフエリアを戻す処理を書いてほしい
+
     }
 }
