@@ -138,8 +138,24 @@ public class MapGenerator : MonoBehaviour
                     {
                         var matchUp = upConnection == PieceConnection.None || p.Connections.All[((int)Direction.Up - (int)shapeDir + 4) % 4] == upConnection;
                         var matchLeft = leftConnection == PieceConnection.None || p.Connections.All[((int)Direction.Left - (int)shapeDir + 4) % 4] == leftConnection;
+
+                        if(shape != PieceShape.Straight || matchUp && matchLeft)
+                        {
+                            return matchUp && matchLeft;
+                        }
                         
-                        return matchUp && matchLeft;
+                        shapeDir = (Direction)(((int)shapeDir + 2) % 4);
+
+                        matchUp = upConnection == PieceConnection.None || p.Connections.All[((int)Direction.Up - (int)shapeDir + 4) % 4] == upConnection;
+                        matchLeft = leftConnection == PieceConnection.None || p.Connections.All[((int)Direction.Left - (int)shapeDir + 4) % 4] == leftConnection;
+
+                        if(matchUp && matchLeft)
+                        {
+                            return true;
+                        }
+
+                        shapeDir = (Direction)(((int)shapeDir + 2) % 4);
+                        return false;
                     }).ToList();
                 }
 
@@ -194,7 +210,7 @@ public class MapGenerator : MonoBehaviour
             PieceConnection.Left => PieceConnection.Right,
             PieceConnection.Right => PieceConnection.Left,
             PieceConnection.LeftWide => PieceConnection.RightWide,
-            PieceConnection.RightWide => PieceConnection.RightWide,
+            PieceConnection.RightWide => PieceConnection.LeftWide,
             _ => connection
         };
     }

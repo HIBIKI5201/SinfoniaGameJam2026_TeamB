@@ -271,12 +271,21 @@ namespace Yamamoto.Player
             }
         }
 
-        internal bool Visible(EnemyData enemy, Collider2D hit)
+        /// <summary>敵の射撃とプレイヤー弾の命中で共用。神の目の間も通常視野で判定する。</summary>
+        public bool IsEnemyOnScreen(EnemyData enemy, Collider2D hit = null)
         {
+            if (!enemy) return false;
             if (_follow == null) return true;
-            // ズーム中も通常の視野を使う。親子の当たり判定は同じ本体の絵で判定。
-            var bounds = enemy.TryGetComponent<SpriteRenderer>(out var sprite) && sprite.sprite != null
-                ? sprite.bounds : hit.bounds;
+            // 親子の当たり判定は同じ本体の絵で判定。絵がない敵は当たり判定を使う。
+            Bounds bounds;
+            if (enemy.TryGetComponent<SpriteRenderer>(out var sprite) && sprite.sprite != null)
+                bounds = sprite.bounds;
+            else
+            {
+                if (!hit) hit = enemy.GetComponentInChildren<Collider2D>();
+                if (!hit) return _follow.NormalArea.ContainsPoint(enemy.transform.position);
+                bounds = hit.bounds;
+            }
             return _follow.NormalArea.Overlaps(bounds.center, Vector2.right * bounds.extents.x,
                 Vector2.up * bounds.extents.y);
         }
