@@ -19,9 +19,12 @@ public class EnemyShooting : MonoBehaviour
 
     private void Start()
     {
-        if (!_standaloneSample || _bullet != null) return;
+        Debug.Log("こない");
+        if (!_standaloneSample || _bullet != null) return; 
+        Debug.Log("こない");
         var player = GameObject.FindGameObjectWithTag("Player");
         if (!player) return;
+        Debug.Log("こない");
         Configure(bulletPrefab, player.transform, null, null);
         _preview = true;
     }
