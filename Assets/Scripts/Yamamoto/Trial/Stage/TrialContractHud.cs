@@ -2,11 +2,12 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Yamamoto.Integration;
 
 namespace Yamamoto.Trial
 {
     /// <summary>
-    /// 契約ゲージ。所持と必要なソウル、過不足、残り時間を画面上部に出す。第7と第8で同じものを使う。
+    /// 第7と第8の契約の表示。見た目は本編と共通の ContractHud で、ここでは試練の状況を文字にして渡す。
     /// 数値は TrialSession.Contract から読むだけで、契約の判定はしない。
     /// </summary>
     [DefaultExecutionOrder(470)] // TrialSessionと進行の後
@@ -14,12 +15,10 @@ namespace Yamamoto.Trial
     {
         [SerializeField] private TrialSession _session;
         [SerializeField] private SoulManager _souls;
-        [SerializeField] private GameObject _panel;
-        [SerializeField, Tooltip("Image Typeは Filled（Horizontal）")] private Image _fill;
-        [SerializeField] private TMP_Text _amount, _state, _time;
-        [SerializeField, Tooltip("過不足の文字の下に敷く板")] private GameObject _statePlate;
-        [SerializeField, Tooltip("ゲージの下の一言。第7だけで使う")] private GameObject _notePlate;
-        [SerializeField] private TMP_Text _note;
+        [SerializeField, Tooltip("もとの板。今は、出しているかどうかの印としてだけ使う")] private GameObject _panel;
+        [SerializeField, Tooltip("もとの横ゲージ。今は隠す")] private Image _fill;
+        [SerializeField, Tooltip("もとの文字。今は隠す")] private TMP_Text _amount, _time;
+        [SerializeField, Tooltip("もとの一言。今は隠す")] private GameObject _notePlate;
 
         [Header("文字")]
         [SerializeField] private string _gatherNote = "まずは魂を集めよう";
@@ -38,6 +37,7 @@ namespace Yamamoto.Trial
         /// <summary>奉納した後に余ったソウル。繰り越しで減る前の数。</summary>
         public int Surplus => Mathf.Max(0, _beforePay - _session.Contract.Need);
 
+        private ContractHud _view;
         private int _last, _beforePay; // 直前の所持数と、奉納する直前の所持数
         private int _shown;
         private bool _gathered, _counted;
@@ -47,10 +47,30 @@ namespace Yamamoto.Trial
             _session.Noticed += OnNotice;
             _souls.OnSoulAcquired += OnGathered;
             _souls.OnSoulChanged += OnSoulChanged;
-            Show(false);
+            BuildView();
+            _panel.SetActive(false);
+            _view.SetVisible(false);
         }
 
-        public void Show(bool visible) => _panel.SetActive(visible);
+        /// <param name="stageName">試練名の札。出す間は刻限と横に並べ、隠すと中央に戻す。</param>
+        public void Show(bool visible, RectTransform stageName)
+        {
+            _panel.SetActive(visible);
+            _view.SetVisible(visible);
+            if (visible) _view.PlaceClockBeside(stageName);
+            else stageName.anchoredPosition = new Vector2(0f, stageName.anchoredPosition.y);
+        }
+
+        // もとのゲージを隠し、同じHUDの中に共通の表示を作る。
+        private void BuildView()
+        {
+            _panel.GetComponent<Image>().enabled = false;
+            _amount.gameObject.SetActive(false);
+            _time.gameObject.SetActive(false);
+            _fill.transform.parent.gameObject.SetActive(false);
+            _notePlate.SetActive(false);
+            _view = ContractHud.Create(_panel.transform.parent.parent, _souls);
+        }
 
         private void OnNotice(TrialNotice notice)
         {
@@ -99,47 +119,38 @@ namespace Yamamoto.Trial
             if (!_panel.activeInHierarchy || contract == null || contract.Need <= 0) return;
             if (!contract.Paid) _shown = contract.Have;
 
-            _amount.text = $"所持 {_shown:#,0}／必要 {contract.Need:#,0}";
-            _fill.fillAmount = Mathf.Clamp01((float)_shown / contract.Need);
-            if (contract.Paid) Draw(_countColor, "奉納", "契約成立", "");
+            if (contract.Paid) Draw(contract, _countColor, "契約成立", "", "奉納");
             else if (_session.Stage.IsPractice) DrawPractice(contract);
-            else Draw(_countColor, StateText(contract), $"刻限 {ClockText(contract.Remaining)}", "");
-        }
-
-        // 第7。初めから300あっても、魂を集めるまでは「達成」と見せない。
-        private void DrawPractice(TrialContract contract)
-        {
-            string left = $"{contract.Remaining:0.0}秒";
-            if (contract.Counting) Draw(_countColor, StateText(contract), $"奉納まで {left}", "");
-            else if (_counted) Draw(_stopColor, StateText(contract), $"停止中 残り{left}", _stoppedNote);
             else
             {
-                string state = contract.Have < contract.Need ? StateText(contract) : "";
-                Draw(_waitColor, state, "刻限 待機中", _gathered ? "" : _gatherNote);
+                Color color = ContractHud.ClockColor(contract.Remaining, contract.Have >= contract.Need);
+                Draw(contract, color, ContractHud.ClockText(contract.Remaining), "");
             }
         }
 
-        private static string StateText(TrialContract contract)
+        // 第7。初めから300あっても、魂を集めるまでは刻限を数えない。
+        private void DrawPractice(TrialContract contract)
         {
-            int rest = contract.Have - contract.Need;
-            if (rest < 0) return $"あと {-rest:#,0}";
-            return rest == 0 ? "達成" : $"達成　余り {rest:#,0}";
+            string left = $"{contract.Remaining:0.0}秒";
+            if (contract.Counting) Draw(contract, _countColor, $"奉納まで　{left}", "");
+            else if (_counted) Draw(contract, _stopColor, $"停止中　残り{left}", _stoppedNote);
+            else Draw(contract, _waitColor, "刻限　待機中", _gathered ? "" : _gatherNote);
         }
 
-        private static string ClockText(float seconds)
+        private void Draw(TrialContract contract, Color color, string clock, string note, string state = null)
         {
-            int left = Mathf.CeilToInt(Mathf.Max(0f, seconds));
-            return $"{left / 60}:{left % 60:00}";
-        }
-
-        private void Draw(Color color, string state, string time, string note)
-        {
-            _fill.color = _time.color = color;
-            _statePlate.SetActive(state.Length > 0);
-            _state.text = state;
-            _time.text = time;
-            _notePlate.SetActive(note.Length > 0);
-            _note.text = note;
+            _view.Show(new ContractHud.Values
+            {
+                Have = _shown,
+                Need = contract.Need,
+                Left = contract.Paid ? 0 : 1, // 試練の契約は1回だけ
+                Clock = clock,
+                ClockColor = color,
+                State = state,
+                Paying = contract.Paid, // 奉納で数字が減る様子を見せる
+                Note = note,
+                HasScore = !_session.Stage.IsPractice
+            });
         }
 
         private void OnDestroy()

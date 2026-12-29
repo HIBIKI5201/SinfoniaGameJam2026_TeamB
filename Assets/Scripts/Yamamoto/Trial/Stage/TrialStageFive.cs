@@ -24,6 +24,8 @@ namespace Yamamoto.Trial
         [SerializeField, Min(0f), Tooltip("壁から後ずさる長さ。Startの目印は、壁に触れた位置からこれだけ左に置く")] private float _backDistance = 1f;
         [SerializeField, Tooltip("この高さから180度の案内を出す")] private Transform _reversePoint;
         [SerializeField, Tooltip("右の壁の床が切れる高さ。ここを越えた壁に立つまで、灯は先へ行かない")] private Transform _gapPoint;
+        [SerializeField, Min(0f), Tooltip("床の切れ目から、その先の突起の中央までの高さ。長押しせずに進む人にも、ここを通るまで180度の案内を出す")]
+        private float _reverseGuideLength = 5f;
         [SerializeField, Tooltip("灯が止まる一番上の位置")] private Transform _lampGoal;
         [SerializeField, Tooltip("クリアの後、灯と一緒に画面の外へ歩く")] private TrialExitWalk _exitWalk;
         [SerializeField, Min(0f), Tooltip("灯がシスターより先を行く距離")] private float _lead = 2.5f;
@@ -64,6 +66,9 @@ namespace Yamamoto.Trial
         private Animator _animator;
         private bool _turnedBefore, _facingWall;
         private bool _turned, _dangerSeen, _crossed, _circled;
+        private bool _reversed; // 180度の案内が済んだか。長押しできたか、突起を通り過ぎたらtrue
+        private Vector2 _lastDown; // 前に回り終えていたときの下の向き
+        private GravityController _gravity;
         private bool _backOnFloor; // 一度回した後に、床が下の向きへ戻って立っている
         private float _dangerLeft, _guideWait;
         private string _shownGuide;
@@ -75,6 +80,7 @@ namespace Yamamoto.Trial
         protected override IEnumerator Start()
         {
             _turnedBefore = TrialHandover.TakeGravityTurned();
+            _gravity = _shooter.GetComponent<GravityController>();
             _guideOffset = _guidePoint.position - _lamp.transform.position;
             _picture = _animation.GetComponent<SpriteRenderer>();
             _animator = _animation.GetComponent<Animator>();
@@ -88,7 +94,8 @@ namespace Yamamoto.Trial
             _exitWalk.Stop();
             _soulHud.Show(false);
             if (_marks != null) _marks.enabled = false;
-            _turned = _dangerSeen = _crossed = _circled = _backOnFloor = false;
+            _turned = _dangerSeen = _crossed = _circled = _backOnFloor = _reversed = false;
+            _lastDown = Vector2.down;
             _dangerLeft = _guideWait = 0f;
             _shownGuide = null;
         }
@@ -173,9 +180,26 @@ namespace Yamamoto.Trial
             if (OnFarWall && Movement.IsGrounded) _crossed = true;
             if (Down != Vector2.down) _backOnFloor = false;
             else if (_turned && Movement.IsGrounded) _backOnFloor = true;
+            WatchReverse(height);
             LeadLamp(height);
             WatchDanger();
             UpdateGuide(height);
+        }
+
+        // Q・Eのどちらでも、反転の設定でも同じになるように、押したキーではなく向きの変化で調べる。
+        private void WatchReverse(float height)
+        {
+            if (!_gravity.IsRotating)
+            {
+                if (Down == -_lastDown && _shownGuide == _reverseText)
+                {
+                    _crossed = true;
+                    FinishGuide(ref _reversed);
+                }
+                _lastDown = Down;
+            }
+            // 短押しだけで進む人には、突起を通り過ぎるまで案内を残す。
+            if (height > _gapPoint.position.y + _reverseGuideLength) _reversed = true;
         }
 
         // 灯は先を行くが、離れすぎたら止まって待つ。後ろへは戻らない。
@@ -219,7 +243,7 @@ namespace Yamamoto.Trial
             // 切れ目の棚などへ床向きで戻ったときも、回すところからもう一度案内する。
             if (!_turned || _backOnFloor) text = _turnText;
             // 切れ目の前では、急いで来た人にも180度の案内を先に見せる。
-            else if (!_crossed && height > _reversePoint.position.y) text = _reverseText;
+            else if (!_reversed && height > _reversePoint.position.y) text = _reverseText;
             else if (_dangerLeft > 0f) text = _dangerText;
             if (text == _shownGuide) return;
             _shownGuide = text;
@@ -234,7 +258,6 @@ namespace Yamamoto.Trial
             {
                 case TrialNoticeKind.ActionDone:
                     if (notice.Value == (int)TrialAction.Turn90) FinishGuide(ref _turned);
-                    else if (notice.Value == (int)TrialAction.Turn180 && _shownGuide == _reverseText) FinishGuide(ref _crossed);
                     break;
                 case TrialNoticeKind.Recovered:
                 case TrialNoticeKind.Rewound:
@@ -263,6 +286,8 @@ namespace Yamamoto.Trial
         {
             // 戻された場所が向かいの壁の上でなければ、もう一度渡る。
             _crossed = OnFarWall;
+            _reversed &= OnFarWall;
+            _lastDown = Down;
             if (notice.Value == (int)TrialFailure.AfterTurn && !ScoldingHeard) StartCoroutine(Scold());
         }
 

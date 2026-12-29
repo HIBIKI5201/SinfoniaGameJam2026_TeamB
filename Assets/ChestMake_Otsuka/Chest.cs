@@ -60,6 +60,12 @@ public class Chest : MonoBehaviour
     }
 
     public bool IsOpened => _isOpened;
+    /// <summary>宝箱が開いたときだけ、1個につき1回通知する。</summary>
+    internal static event System.Action<Chest> Opened;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetListeners() => Opened = null;
+
     /// <summary>
     /// 宝箱を開ける処理
     /// </summary>
@@ -72,6 +78,7 @@ public class Chest : MonoBehaviour
             if (_view && _openedSprite) _view.sprite = _openedSprite;
             Debug.Log($"宝箱を開けた！獲得魂量：{ReturnSoulAmount(combo)}魂個数：{_chestSoulCount}");
             _openEvent?.Invoke();
+            Opened?.Invoke(this);
             if (SoulSpawner.Instance == null) return;
             if (_totalReward >= 0)
             {

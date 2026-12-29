@@ -43,6 +43,13 @@ namespace Yamamoto.Integration
         private TitleMist mist;
         private static readonly Color Ink = new Color32(58, 32, 22, 255);
         private static readonly Color Red = new Color32(123, 39, 23, 255);
+        private static readonly Color StampRed = new Color32(176, 32, 24, 255);
+        // 1位から順に、金・銀・銅。
+        private static readonly Color[] Medals =
+        {
+            new Color32(226, 176, 54, 255), new Color32(178, 184, 194, 255), new Color32(190, 118, 66, 255)
+        };
+        private Texture2D disc;
 
         private void Awake()
         {
@@ -131,17 +138,67 @@ namespace Yamamoto.Integration
                 var entry = i < records.Count ? records[i] : null;
                 int y = 106 - i * 72;
                 var row = Rect("Rank " + (i + 1), root, 0, y, 440, 74);
-                Label(row, "Place", (i + 1).ToString(), -194, 0, 38, 32, Red);
-                Label(row, "Points", entry?.Score.ToString("#,0") ?? "---", -103, 0, 130, 33, Ink,
+                if (i < Medals.Length) Medal(row, -194, Medals[i]);
+                Label(row, "Place", (i + 1).ToString(), -194, 0, 38, 32, i < Medals.Length ? Ink : Red);
+                Label(row, "Points", entry?.Score.ToString("#,0") ?? "---", -99, 0, 134, 33, Ink,
                     TextAlignmentOptions.MidlineRight);
                 if (entry != null)
                 {
-                    Label(row, "Level", entry.Difficulty.ToString().ToUpperInvariant(), 54, 0, 146, 26, Ink);
-                    if (entry.IsClear) Label(row, "Clear", "CLEAR", 173, 0, 98, 24, Red);
+                    Label(row, "Level", entry.Difficulty.ToString().ToUpperInvariant(), 48, 0, 140, 24, Ink);
+                    if (entry.IsClear) Stamp(row, 174);
                 }
                 if (i < 4) Rule(root, y - 36, 1);
             }
             Rule(root, -218);
+        }
+
+        // 暗い縁の上に、少し小さい色の円を重ねる。
+        private void Medal(Transform row, float x, Color color)
+        {
+            Disc(row, x, 50, Ink);
+            Disc(row, x, 45, color);
+        }
+
+        private void Disc(Transform row, float x, float size, Color color)
+        {
+            if (!disc) disc = Circle(64);
+            var picture = Rect("Medal", row, x, 0, size, size).gameObject.AddComponent<RawImage>();
+            picture.raycastTarget = false;
+            picture.texture = disc;
+            picture.color = color;
+        }
+
+        // 縁だけをなめらかにした白い円。
+        private static Texture2D Circle(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var center = Vector2.one * (size * 0.5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), center);
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(size * 0.5f - 1f - distance)));
+            }
+            texture.Apply();
+            return texture;
+        }
+
+        // 赤い枠と文字を少し傾けて、はんこに見せる。
+        private void Stamp(Transform row, float x)
+        {
+            const float width = 98, height = 42, line = 4;
+            var stamp = Rect("Clear", row, x, 0, width, height);
+            stamp.localRotation = Quaternion.Euler(0, 0, 8);
+            Picture("Top", stamp, null, 0, (height - line) / 2, width, line).color = StampRed;
+            Picture("Bottom", stamp, null, 0, (line - height) / 2, width, line).color = StampRed;
+            Picture("Left", stamp, null, (line - width) / 2, 0, line, height).color = StampRed;
+            Picture("Right", stamp, null, (width - line) / 2, 0, line, height).color = StampRed;
+            Label(stamp, "Text", "CLEAR", 0, 0, width, 22, StampRed);
+        }
+
+        private void OnDestroy()
+        {
+            if (disc) Destroy(disc);
         }
 
         private void Rule(Transform parent, float y, int thickness = 2)

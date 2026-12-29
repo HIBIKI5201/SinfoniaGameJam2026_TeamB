@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class EnemyData : MonoBehaviour
@@ -74,7 +75,17 @@ public class EnemyData : MonoBehaviour
     internal static event System.Action<EnemyData> Died;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetListeners() => Died = null;
+    private static void ResetListeners()
+    {
+        Died = null;
+        Active.Clear();
+    }
+
+    /// <summary>今、表示されている敵の一覧。撃破や非表示で外れ、再出現で戻る。シーン全体を探さずに敵を調べるときに使う。</summary>
+    internal static readonly List<EnemyData> Active = new List<EnemyData>();
+
+    private void OnEnable() => Active.Add(this);
+    private void OnDisable() => Active.Remove(this);
 
     /// <summary>テスト</summary>
     public float DamageTest => _damageTest;

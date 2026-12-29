@@ -39,6 +39,9 @@ namespace Yamamoto.Player
             _cantera = cantera;
             _gravity = gravity;
             if (TryGetComponent<MiasmaRenderer>(out var effects)) effects.Bind(_eye, cantera);
+            // 本編と試練で同じ発光を使い、カメラのPrefabは変えない。
+            if (!TryGetComponent<EnemyGlow>(out var glow)) glow = gameObject.AddComponent<EnemyGlow>();
+            glow.Bind(_eye);
             if (TryGetComponent<MiasmaDetector>(out var detector) && gravity != null)
                 detector.BeginPlay(gravity.GetComponent<BoxCollider2D>(), cantera);
         }

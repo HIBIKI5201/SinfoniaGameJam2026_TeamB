@@ -1,177 +1,216 @@
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using Yamamoto.Integration;
-using Yamamoto.Player;
+using Yamamoto.Trial;
 
 public class TitleManager : MonoBehaviour
 {
+    // ホームのボタンを並べる範囲の中心と間隔（1920×1080基準）。
+    private const float ButtonsCenterY = -219f;
+    private const float FourButtonGap = 14f;
+    private const float ThreeButtonGap = 26f;
+    private static readonly Vector2 TrialButtonSize = new Vector2(560, 124);
+    // クレジットは遊ぶためのボタンの列に入れず、ランキングの下に置く。
+    private static readonly Vector2 CreditsButtonPosition = new Vector2(643, -368);
+    private static readonly Vector2 CreditsButtonSize = new Vector2(400, 72);
+    // 「ゲーム開始」の連打で、開いた直後のカードまで押さないための待ち時間（秒）。
+    private const float ChooseDelay = 0.25f;
+
     [SerializeField] private GameBalanceSettings settings;
     [SerializeField] private MenuNavigation menu;
-    [SerializeField] private GameObject home, difficultyPanel, guide;
-    [SerializeField] private Button play, help, quit, back, optionsButton;
+    [SerializeField] private GameObject home;
+    // Sceneの「遊び方」ボタンを、試練の入口として使う。
+    [SerializeField, FormerlySerializedAs("help")] private Button trial;
+    [SerializeField] private Button play, quit, optionsButton;
     [SerializeField] private GameOptions options;
-    [SerializeField] private Button[] choices;
-    [SerializeField] private TMP_Text[] details;
-    [SerializeField] private GameObject[] pages;
-    [SerializeField] private Button previous, next, close;
-    [SerializeField] private TMP_Text pageNumber;
-    [SerializeField] private DivineEyeController guidePlayer;
-    [SerializeField] private TMP_Text rulesInterval, rulesClear, bootsCost, rosaryCost;
-    [SerializeField] private TMP_Text routeDelay, gravityDelay, gravityQ, gravityE;
-    [SerializeField] private TMP_Text contractCheck, carryOver, lifeLimit, recovery, contractGoal;
     [SerializeField] private Image lantern;
     [SerializeField] private Sprite[] frames;
     [SerializeField] private float frameRate;
 
     // リトライ時には同じ難易度を使う。設定Assetは変更しない。
     public static Difficulty? Selected { get; private set; }
-    private static bool played;
-    private bool isGameStarting;
-    private int page;
+    private Button[] homeButtons;
+    private TrialAdvice advice;
+    private DifficultyView difficultyView;
+    private Button creditsButton;
+    private CreditsView creditsView;
+    private float difficultyOpenedAt;
+    private bool leaving;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetSession()
+    private static void ResetSession() => Selected = null;
+
+    // 書体の差し替え（CanteraFonts）はAwakeの後なので、ここで作った文字にも効く。
+    private void Awake()
     {
-        played = false;
-        Selected = null;
+        var label = trial.GetComponentInChildren<TMP_Text>();
+        label.text = "<size=46>導姫の試練</size>\n<line-height=60%><size=26>チュートリアル</size>";
+        label.rectTransform.anchoredPosition = new Vector2(0, -7); // 2段の文字を枠の中央に見せる
+        ((RectTransform)trial.transform).sizeDelta = TrialButtonSize;
+        AddCreditsButton();
+        // ブラウザーのゲームは自分で終了できないので、Web版には終了ボタンを出さない。
+        ArrangeHome(Application.platform != RuntimePlatform.WebGLPlayer);
+
+        advice = Instantiate(Resources.Load<TrialAdvice>("TrialAdvice"), home.transform.parent, false);
+        advice.gameObject.SetActive(false);
+        // Sceneにある以前の難易度画面は使わず、非表示のまま残す。
+        difficultyView = Instantiate(Resources.Load<DifficultyView>("DifficultyView"), home.transform.parent, false);
+        difficultyView.gameObject.SetActive(false);
+        creditsView = Instantiate(Resources.Load<CreditsView>("CreditsView"), home.transform.parent, false);
+        creditsView.gameObject.SetActive(false);
     }
 
     private void Start()
     {
         Time.timeScale = 1;
         Cursor.visible = true;
-        help.onClick.AddListener(OpenGuide);
+        // 「ゲーム開始」はSceneのボタンからStartGameを呼ぶ。
+        trial.onClick.AddListener(OpenTrial);
+        optionsButton.onClick.AddListener(OpenOptions);
         quit.onClick.AddListener(Quit);
-        optionsButton.onClick.AddListener(() =>
+        creditsButton.onClick.AddListener(OpenCredits);
+        creditsView.Closed += () => Home(creditsButton);
+        difficultyView.Back.onClick.AddListener(() => Home(play));
+        difficultyView.Chosen += Choose;
+        advice.Accept.onClick.AddListener(() =>
         {
-            home.SetActive(false);
-            options.Open(() => Home(2));
+            TrialAdvice.MarkAnswered();
+            OpenTrial();
         });
-        back.onClick.AddListener(() => Home(0));
-        for (int i = 0; i < choices.Length; i++)
+        advice.Skip.onClick.AddListener(() =>
         {
-            var difficulty = (Difficulty)i;
-            choices[i].onClick.AddListener(() => Choose(difficulty));
-        }
-        previous.onClick.AddListener(() => ShowPage(page - 1, 0));
-        next.onClick.AddListener(() => ShowPage(page + 1, 1));
-        close.onClick.AddListener(CloseGuide);
-        Home(0);
+            TrialAdvice.MarkAnswered();
+            ShowDifficulty();
+        });
+        Home(play);
     }
 
     private void Update()
     {
         if (home.activeSelf)
             lantern.sprite = frames[(int)(Time.unscaledTime * frameRate) % frames.Length];
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+        if (leaving || Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
         if (options.IsOpen) options.Close();
-        else if (guide.activeSelf) CloseGuide();
-        else if (difficultyPanel.activeSelf) Home(0);
+        else if (advice.gameObject.activeSelf || difficultyView.gameObject.activeSelf) Home(play);
+        else if (creditsView.gameObject.activeSelf)
+        {
+            // ライセンス画面からはクレジットへ、クレジットからはホームへ戻る。
+            if (!creditsView.CloseLicense()) Home(creditsButton);
+        }
     }
 
-    private void Home(int selected)
+    // Sceneは変えず、オプションのボタンを複製して作る。
+    private void AddCreditsButton()
     {
-        guide.SetActive(false);
-        difficultyPanel.SetActive(false);
+        creditsButton = Instantiate(optionsButton, optionsButton.transform.parent);
+        creditsButton.name = "Credits Button";
+        creditsButton.GetComponentInChildren<TMP_Text>().text = "クレジット";
+        var rect = (RectTransform)creditsButton.transform;
+        rect.anchoredPosition = CreditsButtonPosition;
+        rect.sizeDelta = CreditsButtonSize;
+    }
+
+    /// <summary>ホームのボタンを上から並べる。終了ボタンを外すと、残りを同じ範囲の中央に置き直す。</summary>
+    private void ArrangeHome(bool canQuit)
+    {
+        quit.gameObject.SetActive(canQuit);
+        homeButtons = canQuit
+            ? new[] { play, trial, optionsButton, quit }
+            : new[] { play, trial, optionsButton };
+        float gap = canQuit ? FourButtonGap : ThreeButtonGap;
+
+        float total = gap * (homeButtons.Length - 1);
+        foreach (var button in homeButtons) total += ((RectTransform)button.transform).rect.height;
+
+        float top = ButtonsCenterY + total / 2;
+        foreach (var button in homeButtons)
+        {
+            var rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2(0, top - rect.rect.height / 2);
+            top -= rect.rect.height + gap;
+        }
+        // 位置は固定なので、並べ終えてから選ぶ順番の最後に加える。
+        homeButtons = homeButtons.Append(creditsButton).ToArray();
+    }
+
+    private void Home(Button selected)
+    {
+        advice.gameObject.SetActive(false);
+        difficultyView.gameObject.SetActive(false);
+        creditsView.gameObject.SetActive(false);
         home.SetActive(true);
-        menu.Show(selected, play, help, optionsButton, quit);
+        menu.Show(System.Array.IndexOf(homeButtons, selected), homeButtons);
     }
 
     // 既存のゲーム開始ボタンから呼ぶ。
     public void StartGame()
     {
-        if (isGameStarting || !home.activeSelf) return;
-        for (int i = 0; i < choices.Length; i++)
+        if (leaving || !home.activeSelf || advice.gameObject.activeSelf) return;
+        if (!TrialAdvice.IsNeeded)
         {
-            var value = settings.For((Difficulty)i);
-            float speed = settings.overrideSpeed ? settings.comparisonSpeed : value.speed;
-            details[i].text = $"初期ソウル<pos=68%>{value.startSouls:#,0}\n" +
-                $"ソウルノルマ<pos=68%>{value.quota:#,0}\n" +
-                $"スクロール速度<pos=68%>{speed:0.00}\n" +
-                $"スコア倍率<pos=68%>×{value.scoreRate:0.0}";
+            ShowDifficulty();
+            return;
         }
+        advice.gameObject.SetActive(true);
+        menu.Show(0, advice.Accept, advice.Skip);
+    }
+
+    private void ShowDifficulty()
+    {
+        if (leaving) return;
+        advice.gameObject.SetActive(false);
         home.SetActive(false);
-        difficultyPanel.SetActive(true);
-        menu.Show(1, choices[0], choices[1], choices[2], back);
+        difficultyOpenedAt = Time.unscaledTime;
+        difficultyView.Open(settings, menu);
     }
 
     private void Choose(Difficulty difficulty)
     {
-        if (isGameStarting || !difficultyPanel.activeSelf) return;
+        if (leaving || !difficultyView.gameObject.activeSelf ||
+            Time.unscaledTime - difficultyOpenedAt < ChooseDelay) return;
+        leaving = true;
         Selected = difficulty;
-        isGameStarting = true;
-        if (played) LoadGame();
-        else OpenGuide();
-    }
-
-    private void OpenGuide()
-    {
-        home.SetActive(false);
-        difficultyPanel.SetActive(false);
-        guide.SetActive(true);
-        UpdateGuide(settings.For(isGameStarting ? Selected.Value : Difficulty.Normal));
-        close.GetComponentInChildren<TMP_Text>().text = isGameStarting ? "閉じて開始" : "閉じる";
-        ShowPage(0, 1);
-    }
-
-    private void UpdateGuide(DifficultySettings value)
-    {
-        // 本編と同じプレイヤーPrefabから通常時の消費量と待ち時間を参照する。
-        var shooter = guidePlayer.GetComponent<PlayerShooter>();
-        rulesInterval.text = $"{value.interval}秒ごとに、定められた数のソウルを神に捧げます。";
-        rulesClear.text = $"{value.contracts}回の契約に成功する。";
-        bootsCost.text = $"◆ 聖靴　消費：{shooter.Boots.cost}ソウル／発";
-        rosaryCost.text = $"◆ ロザリオ　消費：{shooter.Rosary.cost}ソウル／発";
-        routeDelay.text = $"一度進路を変更すると、再使用まで{guidePlayer.DirectionDelay:0.##}秒かかります。";
-        gravityDelay.text = $"一度重力を変更すると、再使用まで{guidePlayer.Settings.gravityDelay:0.##}秒かかります。";
-
-        const string leftDown = "向かって左を下にする";
-        const string rightDown = "向かって右を下にする";
-        gravityQ.text = GameOptions.InvertQE ? rightDown : leftDown;
-        gravityE.text = GameOptions.InvertQE ? leftDown : rightDown;
-
-        contractCheck.text = $"{value.interval}秒ごとに、ソウルの所持量が確認されます。";
-        carryOver.text = $"- 残ったソウルの{settings.carry * 100:0.##}%を次の契約へ持ち越します。";
-        lifeLimit.text = $"- ライフが1つ回復します（最大{value.maxLives}つ）。";
-        string period = Mathf.Approximately(settings.recoveryPeriod, 1f)
-            ? "毎秒" : $"{settings.recoveryPeriod:0.##}秒ごとに";
-        recovery.text = $"所持ソウルが{settings.recoveryLimit}未満の場合、{period}1ソウルずつ自然回復します。";
-        contractGoal.text = $"{value.contracts}回の契約を果たし、遺跡を生き延びよう！";
-    }
-
-    private void ShowPage(int number, int selected)
-    {
-        page = number;
-        for (int i = 0; i < pages.Length; i++) pages[i].SetActive(i == page);
-        pageNumber.text = $"{page + 1} / {pages.Length}";
-        previous.interactable = page > 0;
-        next.interactable = page < pages.Length - 1;
-        if (!next.interactable) selected = 2;
-        if (!previous.interactable) selected = 1;
-        menu.Show(selected, previous, next, close);
-    }
-
-    private void CloseGuide()
-    {
-        if (isGameStarting) LoadGame();
-        else Home(1);
-    }
-
-    private void LoadGame()
-    {
-        played = true;
         menu.Hide();
         SceneManager.LoadScene("GameScene");
     }
 
+    private void OpenOptions()
+    {
+        if (leaving) return;
+        home.SetActive(false);
+        options.Open(() => Home(optionsButton));
+    }
+
+    private void OpenCredits()
+    {
+        if (leaving) return;
+        home.SetActive(false);
+        creditsView.Open(menu);
+    }
+
+    // 初回は第1試練、2回目からは試練選択へ進む（分けるのは試練側）。
+    private void OpenTrial()
+    {
+        if (leaving) return;
+        leaving = true;
+        // シーンを変えるとSEが止まるので、決定音が聞こえてから移る。
+        Invoke(nameof(LoadTrial), 0.2f);
+    }
+
+    private void LoadTrial() => TrialEntrance.Open();
+
     private void Quit()
     {
 #if !UNITY_EDITOR
+        if (leaving) return;
+        leaving = true;
         // 同じクリックの決定音が出力されてから終了する。
-        if (!IsInvoking(nameof(ExitGame))) Invoke(nameof(ExitGame), 0.2f);
+        Invoke(nameof(ExitGame), 0.2f);
 #endif
     }
 

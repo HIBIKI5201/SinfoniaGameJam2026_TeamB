@@ -9,10 +9,14 @@ namespace Yamamoto.Player
         [SerializeField] private Image _outline;
         [SerializeField] private ChargeRing _gauge;
         private bool _hiddenByUs;
+        private Canvas _canvas;
+
+        private void Awake() => _canvas = GetComponent<Canvas>();
 
         public void Show(Vector2 pointer, int size, float progress, bool insufficient)
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
+            _canvas.enabled = true;
             if (Cursor.visible && Application.isFocused)
             {
                 Cursor.visible = false;
@@ -25,6 +29,12 @@ namespace Yamamoto.Player
         }
 
         public void Hide() => gameObject.SetActive(false);
+
+        /// <summary>絵だけを隠す。OSのカーソルは出さない。次のShowで元に戻る。</summary>
+        internal void Conceal()
+        {
+            if (gameObject.activeSelf) _canvas.enabled = false;
+        }
 
         private void OnDisable() => RestorePointer();
 

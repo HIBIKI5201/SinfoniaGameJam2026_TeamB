@@ -1,4 +1,5 @@
 using UnityEngine;
+using Yamamoto.AudioTools;
 
 namespace Yamamoto.Player
 {
@@ -28,5 +29,8 @@ namespace Yamamoto.Player
         [Tooltip("体の中心から両手までの高さ。画像の基準点は両手の中点に合わせる")] public float handHeight = 0.63f;
         public Sprite pose;
         [Tooltip("白点滅用。被弾の表示と同じDamageSpriteを使う")] public Shader flashShader;
+
+        [Header("効果音")]
+        [Tooltip("つかまった瞬間")] public AudioGroup caughtSe;
     }
 }

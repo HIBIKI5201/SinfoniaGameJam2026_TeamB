@@ -35,9 +35,13 @@ namespace Yamamoto.Trial
         public bool Cleared { get; private set; }
         public bool Recovering => _recovery != null && _recovery.Active;
         public bool HasLamp { get; private set; }
+        /// <summary>撃つための補充の最中か。カンテラが魂を吸収したときと区別するために使う。</summary>
+        internal bool Refilling { get; private set; }
         public PlayerAbility Abilities => Stage != null ? Stage.abilities : PlayerAbility.None;
         public TurnDangerNotifier Danger { get; private set; }
         public TrialContract Contract { get; private set; }
+
+        private const float ViewSmoothSeconds = 0.12f; // 転移（0.5秒）の間に復帰先へ着く速さ
 
         // 練習地点に着いたときの状態。ここへ全部まとめて戻す。
         private sealed class Snapshot
@@ -63,6 +67,7 @@ namespace Yamamoto.Trial
         private Snapshot _snapshot;
         private bool _ready, _stopped, _pedestal;
         private int _talkEndFrame;
+        private Vector2 _viewVelocity; // カンテラを授かる前の、カメラの目印の速さ
 
         private bool Playing => Stage != null && !Cleared && _game.CurrentState == GameState.Playing;
         private Vector2 Body => _box.bounds.center;
@@ -196,7 +201,7 @@ namespace Yamamoto.Trial
             _gate.Allowed = Stage.abilities;
             Danger.Watching = Stage.warnsTurnDanger;
             _lamp.SetMoveSpeed(Stage.lampSpeed);
-            _recovery.Rewind = practice ? RestoreSnapshot : null;
+            _recovery.Rewind = practice ? RewindInRecovery : null;
             // 着地が課題のときは、復帰しただけでクリアにならないように、ゴールにも戻さない。
             _recovery.Avoid = point => _world.Inside(TrialZoneKind.Fall, point) ||
                 (Stage.task == TrialTask.LandAtGoal && _world.Inside(TrialZoneKind.Goal, point));
@@ -279,6 +284,15 @@ namespace Yamamoto.Trial
             return zone.transform.position + zone.transform.up * (half + 0.03f);
         }
 
+        // カンテラを授かる前は、カメラの目印を落ちた場所に残す。復帰先へは転移の間に滑らせる。
+        private Vector2 RewindInRecovery()
+        {
+            Vector3 view = _lamp.transform.position;
+            Vector2 point = RestoreSnapshot();
+            if (!HasLamp) _lamp.transform.position = view;
+            return point;
+        }
+
         // ---- カンテラ ----
 
         // 授かる前は絵と活動範囲を隠し、カメラの目印としてシスターに付いて行かせる。
@@ -301,10 +315,23 @@ namespace Yamamoto.Trial
 
         private void FollowWithoutLamp()
         {
-            Vector2 target = _pedestal ? _world.Find(TrialZoneKind.Pedestal).LampPosition : Body + _movement.Axes.UpDirection;
             Vector2 now = _lamp.transform.position;
-            // 会話中も台座へ寄せられるように、実際の時間で動かす。
-            Vector2 next = Vector2.Lerp(now, target, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+            Vector2 next;
+            if (_recovery.Active)
+            {
+                if (_eye.Paused) return;
+                // 転移中の体はまだ落ちた場所にあるので、復帰先を追う。落下を追っていた速さから滑らかにつなぐ。
+                Vector2 goal = _recovery.Destination + _movement.Axes.UpDirection;
+                next = Vector2.SmoothDamp(now, goal, ref _viewVelocity, ViewSmoothSeconds, float.PositiveInfinity,
+                    Mathf.Clamp(Time.unscaledDeltaTime, 0.0001f, 0.1f));
+            }
+            else
+            {
+                Vector2 target = _pedestal ? _world.Find(TrialZoneKind.Pedestal).LampPosition : Body + _movement.Axes.UpDirection;
+                // 会話中も台座へ寄せられるように、実際の時間で動かす。
+                next = Vector2.Lerp(now, target, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+                _viewVelocity = (next - now) / Mathf.Max(0.0001f, Time.unscaledDeltaTime);
+            }
             _lamp.transform.position = new Vector3(next.x, next.y, _lamp.transform.position.z);
         }
 

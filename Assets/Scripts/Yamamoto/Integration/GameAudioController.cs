@@ -26,6 +26,10 @@ namespace Yamamoto.Integration
         [Header("効果音・ボイス")]
         public AudioGroup Button, Walk, Jump, Land, Boots, Rosary, DivineEye, Route;
         public AudioGroup Damage, Voice, Boost, Death, Miasma, Clock, Contract, EnemyDeath, SoulRelease;
+        [Tooltip("カンテラの進路が決まったとき。重力回転の成功は Route")] public AudioGroup RouteChange;
+        [Tooltip("魂がカンテラに吸収されたとき。続けて吸収する間は、グループの最短間隔でまとめる")] public AudioGroup SoulAbsorb;
+        public AudioGroup ChestOpen;
+        [Tooltip("骸骨が被弾して倒れなかったとき。試練だけで使う。本編では敵の側が鳴らす")] public AudioGroup SkeletonDamaged;
     }
 
     /// <summary>本編の成立イベントを、各シーン共通のAudioTools出力へ渡す。</summary>
@@ -34,6 +38,8 @@ namespace Yamamoto.Integration
     {
         private const string PauseDuckId = "Pause";
         [SerializeField] private GameAudioSettings _settings = new GameAudioSettings();
+        /// <summary>試練でも、本編と同じ音の登録を使う。</summary>
+        internal GameAudioSettings Settings => _settings;
         private GroupAudioPlayer _player;
         private GameManager _game;
         private GameTimer _timer;
@@ -107,14 +113,11 @@ namespace Yamamoto.Integration
 
         private void PlayResult()
         {
-            // AudioToolsはシーン変更時にSEを停止する。最後の一音は遷移先で鳴らす。
+            // AudioToolsはシーン変更時にSEを停止する。敗北の一音は遷移先で鳴らす。
+            // クリアの契約音は、帰還の演出の前にOnPaidで鳴らし終えている。
             PlaySceneMusic(ResultData.IsClear ? _settings.Result : _settings.Title);
-            if (ResultData.IsClear)
-            {
-                if (ResultData.RequiredContracts > 0 && ResultData.ContractSuccessCount >= ResultData.RequiredContracts)
-                    _player.PlaySe(_settings.Contract);
-            }
-            else if (ResultData.Reason == DefeatReason.Miasma)
+            if (ResultData.IsClear) return;
+            if (ResultData.Reason == DefeatReason.Miasma)
                 _player.PlaySe(_settings.Miasma);
             else if (ResultData.Reason == DefeatReason.Life || ResultData.Reason == DefeatReason.Contract)
                 _player.PlaySe(_settings.Death);
@@ -155,7 +158,7 @@ namespace Yamamoto.Integration
         private void OnPaid(int count)
         {
             _player.StopLoopSe(_settings.Clock);
-            if (_contracts.Remaining > 0) _player.PlaySe(_settings.Contract);
+            _player.PlaySe(_settings.Contract);
         }
 
         private void LateUpdate()

@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Yamamoto.Player;
+using Yamamoto.Trial;
 
 namespace Yamamoto.Integration
 {
@@ -21,14 +22,20 @@ namespace Yamamoto.Integration
         private DivineEyeController eye;
         [SerializeField] private MenuNavigation menu;
 
-        private bool resumeRequested, leaving;
+        // ボタンは押された印だけを残し、Escと同じ場所（LateUpdate）でまとめて処理する。
+        private bool resumeRequested, pauseRequested, helpRequested, leaving;
         private float previousSpeed;
-        private TMP_Text liveScore;
-        private int displayedScore = -1;
+        private GameTopBar bar;
+
+        private bool IsOpen => panel.activeSelf || options.IsOpen || bar.HelpPanel.activeSelf;
 
         private void Start()
         {
-            CreateScoreDisplay();
+            var font = hud.transform.Find("TimerText").GetComponent<TMP_Text>().font;
+            bar = GameTopBar.Create(hud.transform, font);
+            bar.Pause.onClick.AddListener(() => pauseRequested = true);
+            bar.Help.onClick.AddListener(() => helpRequested = true);
+            bar.HelpBack.onClick.AddListener(() => resumeRequested = true);
             resume.onClick.AddListener(() => resumeRequested = true);
             title.onClick.AddListener(ReturnToTitle);
             optionsButton.onClick.AddListener(() =>
@@ -42,67 +49,57 @@ namespace Yamamoto.Integration
             });
         }
 
-        // 既存のHUDと共に表示・非表示にする。所持ソウルと別に総合スコアを表示。
-        private void CreateScoreDisplay()
-        {
-            Transform root = hud.transform;
-            var panel = root.Find("LifeText Panel") as RectTransform;
-            var text = root.Find("Soul Text");
-            if (!panel || !text || !text.TryGetComponent(out TMP_Text template)) return;
-
-            var background = Instantiate(panel, root);
-            background.name = "LiveScore Panel";
-            background.anchoredPosition = new Vector2(440, -78);
-            liveScore = Instantiate(template, root);
-            liveScore.name = "LiveScore";
-            var rect = liveScore.rectTransform;
-            rect.anchorMin = rect.anchorMax = background.anchorMin;
-            rect.anchoredPosition = background.anchoredPosition;
-            rect.sizeDelta = new Vector2(245, 105);
-            RefreshScore();
-        }
-
-        private void RefreshScore()
-        {
-            if (!liveScore || !ScoreManager.Instance) return;
-            int current = ScoreManager.Instance.TotalScore;
-            if (current == displayedScore) return;
-            displayedScore = current;
-            liveScore.text = $"総合スコア\n{current:#,0}";
-        }
-
         private void LateUpdate()
         {
-            RefreshScore();
+            bool escape = Keyboard.current?.escapeKey.wasPressedThisFrame == true;
+            bool pause = pauseRequested, help = helpRequested, close = resumeRequested;
+            pauseRequested = helpRequested = resumeRequested = false;
             if (leaving || game.CurrentState != GameState.Playing ||
                 SceneManager.GetActiveScene() != gameObject.scene) return;
-            if (!resumeRequested && Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
-            resumeRequested = false;
-            if (options.IsOpen)
+            if (!IsOpen)
             {
-                options.Close();
-                return;
+                if (escape || pause) Open(false);
+                else if (help) Open(true);
             }
-            if (panel.activeSelf)
-            {
-                menu.Hide();
-                panel.SetActive(false);
-                hud.SetActive(true);
-                if (eye) eye.Paused = false;
-                Time.timeScale = previousSpeed;
-                return;
-            }
+            else if (!escape && !close) return;
+            else if (options.IsOpen) options.Close();
+            else Close();
+        }
+
+        private void Open(bool helpOnly)
+        {
+            var countdown = FindFirstObjectByType<CountdownManager>();
+            if (countdown) countdown.HideGo();
             eye = FindFirstObjectByType<DivineEyeController>();
             if (eye) eye.Paused = true;
             previousSpeed = Time.timeScale;
             Time.timeScale = 0;
             hud.SetActive(false);
-            panel.SetActive(true);
-            score.ShowSummary(game.Difficulty, timer, contracts);
+            bar.Buttons.SetActive(false);
             var shooter = FindFirstObjectByType<PlayerShooter>();
             if (shooter && shooter.Crosshair) shooter.Crosshair.Hide();
             Cursor.visible = true;
+            if (helpOnly)
+            {
+                bar.SetHelp(TrialHelpText.WriteAll(timer.RequiredContracts, contracts.ContractCost));
+                bar.HelpPanel.SetActive(true);
+                menu.Show(0, bar.HelpBack);
+                return;
+            }
+            panel.SetActive(true);
+            score.ShowSummary(game.Difficulty, timer, contracts);
             menu.Show(0, resume, optionsButton, title);
+        }
+
+        private void Close()
+        {
+            menu.Hide();
+            panel.SetActive(false);
+            bar.HelpPanel.SetActive(false);
+            hud.SetActive(true);
+            bar.Buttons.SetActive(true);
+            if (eye) eye.Paused = false;
+            Time.timeScale = previousSpeed;
         }
 
         private void ReturnToTitle()

@@ -21,10 +21,11 @@ namespace Yamamoto.Trial
 
         [Header("第7：部品")]
         [SerializeField] private TrialContractHud _hudContract;
-        [SerializeField, Tooltip("契約ゲージと入れ替える試練名")] private GameObject _stageName;
+        [SerializeField, Tooltip("上中央の試練名。契約の表示を出す間は刻限と横に並べる")] private GameObject _stageName;
         [SerializeField] private OfferingEffect _offering;
         [SerializeField] private TrialNoteCard _card;
         [SerializeField, Tooltip("クリアの後、灯と一緒に画面の外へ歩く")] private TrialExitWalk _exitWalk;
+        [SerializeField, Tooltip("道の外側。操作している間は、出口の先を見えない壁でふさぐ")] private TrialSurroundings _surroundings;
 
         [Header("第7：台本")]
         [SerializeField, Tooltip("灯に集めた魂を〜無論だ")] private DialogueScript _contractTalk;
@@ -75,15 +76,13 @@ namespace Yamamoto.Trial
             _offering.Clear();
             _card.Close();
             _exitWalk.Stop();
+            _surroundings.Open();
             if (_dangerMark != null) _dangerMark.enabled = false;
             ShowContract(false);
         }
 
-        private void ShowContract(bool visible)
-        {
-            _hudContract.Show(visible);
-            _stageName.SetActive(!visible);
-        }
+        private void ShowContract(bool visible) =>
+            _hudContract.Show(visible, (RectTransform)_stageName.transform);
 
         // ---- 導入 ----
 
@@ -140,6 +139,7 @@ namespace Yamamoto.Trial
             _session.Withhold(PlayerAbility.None);
             if (Mathf.Abs(PlayerX - _standPoint.position.x) > 0.1f) PlacePlayerX(_standPoint.position.x);
             PlaceLamp(_lampPoint.position);
+            _surroundings.Close();
             ShowContract(true);
             if (_dangerMark == null) _dangerMark = _shooter.gameObject.AddComponent<TurnDangerMark>();
             _dangerMark.enabled = true;
@@ -227,6 +227,7 @@ namespace Yamamoto.Trial
             yield return _card.Show(surplus ? _resultText : $"{_resultText}\n\n<size=85%>{_exampleText}</size>");
             if (!surplus) yield return Say(_whereGone);
             _audio.PlaySe(_clearSe);
+            _surroundings.Open();
             // 退場もTabで飛ばせる。飛ばしたらすぐ暗転して次へ進む。
             PlayScene(_exitWalk.Play(), CloseStage);
         }

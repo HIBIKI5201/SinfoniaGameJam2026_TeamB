@@ -65,6 +65,10 @@ namespace Yamamoto.Player
         private (int power, float charge, float lifetime, int cost) _normalRosary;
 
         public int NextBootsCost => _profile == null ? _boots.cost : _credit > 0 ? 0 : _profile.bootsCost;
+        /// <summary>空中で聖靴を撃ち続けているか。撃つ操作をやめるとロザリオに戻る。</summary>
+        public bool BootsSelected { get; private set; }
+        /// <summary>今使っている武器で、次の1発に実際に払う魂。</summary>
+        public int NextCost => BootsSelected ? NextBootsCost : _rosary.cost;
         public int LastPayment { get; private set; }
 
         // Awakeで複製した設定だけを更新。既に飛んでいる弾の威力と寿命は発射時に確定済み。
@@ -170,7 +174,7 @@ namespace Yamamoto.Player
             if (Time.timeScale == 0f)
             {
                 // ゲージは停止位置に保ち、ポーズメニューはOSのカーソルで操作する。
-                // 場外復帰の0.5秒だけは照準を残し、カーソルのちらつきを防ぐ。
+                // 場外復帰の0.5秒は照準の絵だけを隠し、OSのカーソルは出さない。
                 if (_reticle != null && !_eye.ShowsRecovery) _reticle.RestorePointer();
                 return;
             }
@@ -179,7 +183,11 @@ namespace Yamamoto.Player
             // 神の目中は聖靴の連射状態を保存し、復帰時の実際の押下で継続を決める。
             if (_gravity.IsDivineEyeActive || _commandFrame != Time.frameCount)
             {
-                if (_movement.IsGrounded) _feet.Cancel();
+                if (_movement.IsGrounded)
+                {
+                    _feet.Cancel();
+                    BootsSelected = false;
+                }
                 return;
             }
             if (_movement.IsMovementLocked)
@@ -199,7 +207,9 @@ namespace Yamamoto.Player
                 _visual.flipX ? -axes.RightDirection : axes.RightDirection);
 
             if (_feet.Sustained && !_input.BootsHeld) _movement.EndHover();
-            if (_feet.Ready(_input, _grounded, _jumped, now, _boots)) FireBoots(now, axes);
+            bool firing = _feet.Ready(_input, _grounded, _jumped, now, _boots);
+            BootsSelected = firing || (BootsSelected && _input.BootsHeld && !_grounded);
+            if (firing) FireBoots(now, axes);
             if (Ended) return;
             if (_souls.CurrentSoul < _rosary.cost && (_input.RosaryPressed || _input.RosaryHeld))
                 SoulsShort?.Invoke(_rosary.cost);
@@ -297,21 +307,32 @@ namespace Yamamoto.Player
         }
 
         /// <summary>蔦につかまったとき、聖靴の連射だけを止める。</summary>
-        internal void StopBoots() => _feet.Cancel();
+        internal void StopBoots()
+        {
+            _feet.Cancel();
+            BootsSelected = false;
+        }
 
         /// <summary>場外復帰で聖靴の連射とロザリオの構えを止める。飛んでいる弾は残す。</summary>
         internal void StopForRecovery()
         {
             _focus.Cancel();
-            _feet.Cancel();
+            StopBoots();
             _commandFrame = -1;
             _effects.StopCasting();
+        }
+
+        /// <summary>場外復帰の間、体に付けたロザリオと照準を隠す。照準は、操作が戻ったときにいつもの条件で出る。</summary>
+        internal void ShowRosary(bool visible)
+        {
+            _effects.ShowRosary(visible);
+            if (!visible && _reticle != null) _reticle.Conceal();
         }
 
         public void CancelCharge()
         {
             _focus.Cancel();
-            _feet.Cancel();
+            StopBoots();
             _commandFrame = -1;
             if (_reticle != null) _reticle.Hide();
         }

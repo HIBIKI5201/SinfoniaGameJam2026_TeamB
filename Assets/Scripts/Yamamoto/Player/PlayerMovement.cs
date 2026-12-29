@@ -55,6 +55,8 @@ namespace Yamamoto.Player
 
         /// <summary>実際にジャンプしたときに通知する。引数は踏み切り時の接地状態。</summary>
         internal event System.Action<bool> Jumped;
+        /// <summary>PlaceAtで置き直したときに通知する。そこまでの移動を、歩きや落下と数えないため。</summary>
+        internal event System.Action Placed;
 
         private bool _damageLock;
 
@@ -367,6 +369,7 @@ namespace Yamamoto.Player
             HorizontalInput = 0f;
             ResetKnockback();
             Physics2D.SyncTransforms();
+            Placed?.Invoke();
         }
 
         private void LimitKnockback()

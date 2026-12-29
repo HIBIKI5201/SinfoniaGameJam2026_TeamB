@@ -76,6 +76,15 @@ namespace Yamamoto.Trial
             return text;
         }
 
+        /// <summary>本編の操作説明。能力の制限がないので、全部の操作を並べる。</summary>
+        public static string WriteAll(int contracts, int quota)
+        {
+            var lines = new StringBuilder();
+            foreach (var operation in Operations) AddLine(lines, operation.Name, operation.Keys);
+            AddLine(lines, "ポーズ", "Esc");
+            return $"{Heading("目的")}　刻限ごとに{quota:#,0}ソウルを納め、契約を{contracts}回果たす\n{Gap}{Heading("操作")}\n{lines}";
+        }
+
         private const string Gap = "<size=40%>\n</size>";
 
         private static string Heading(string title) => $"<color=#F2C879>{title}</color>";

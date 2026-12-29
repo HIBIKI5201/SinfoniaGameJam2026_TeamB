@@ -8,6 +8,8 @@ namespace Yamamoto.Integration
     // 素材のある開発環境と共有環境で同じビルド先を使っても、古い書体を残さない。
     internal static class CanteraCredits
     {
+        private static readonly string[] Notices = { "ThirdPartyNotices.txt", "UnityNotices.txt" };
+
         [PostProcessBuild]
         private static void Copy(BuildTarget target, string executable)
         {
@@ -32,6 +34,14 @@ namespace Yamamoto.Integration
                           File.Exists(Path.Combine(fonts, "FontGuide.txt"));
             CopyFont(fonts, output, "ipaexm.ttf", ipa);
             CopyFont(fonts, output, "UtsukushiFONT.otf", normal);
+
+            // ゲーム内のライセンス画面と同じ、ソフトウェアとUnity関連の著作権とライセンスの通知。
+            foreach (string name in Notices)
+            {
+                var notices = Path.Combine(Application.dataPath, "Resources", name);
+                if (File.Exists(notices)) File.Copy(notices, Path.Combine(folder, name), true);
+                else Debug.LogError("ライセンスの通知が見つかりません：" + notices);
+            }
 
             var credits = Path.Combine(source, "Credits.txt");
             var dest = Path.Combine(folder, "Credits.txt");

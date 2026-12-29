@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Yamamoto.AudioTools;
 
 namespace Yamamoto.Player
 {
@@ -21,6 +22,10 @@ namespace Yamamoto.Player
         [SerializeField] private GrabVineSettings _settings;
 
         public GrabVineSettings Settings => _settings;
+
+        /// <summary>生成した後に付けた場合の設定。渡されるまでは蔦につかまらない。</summary>
+        public void Configure(GrabVineSettings settings) => _settings = settings;
+
         public bool Holding { get; private set; }
         /// <summary>つかまっている残り時間。重力の回転中は減らない。</summary>
         public float HoldRemaining => Holding ? Mathf.Max(0f, _settings.holdSeconds - _held) : 0f;
@@ -37,6 +42,7 @@ namespace Yamamoto.Player
         private GravityController _gravity;
         private PlayerShooter _shooter;
         private Rigidbody2D _body;
+        private GroupAudioPlayer _audio;
         private Vector2 _bodyPoint;
         private float _held, _pullSpeed;
         private double _readyAt;
@@ -98,6 +104,14 @@ namespace Yamamoto.Player
             if (_shooter != null) _shooter.StopBoots();
             PullToVine();
             Caught?.Invoke();
+            PlayCaughtSe();
+        }
+
+        private void PlayCaughtSe()
+        {
+            if (_settings.caughtSe == null) return;
+            if (_audio == null) _audio = FindFirstObjectByType<GroupAudioPlayer>();
+            if (_audio != null) _audio.PlaySe(_settings.caughtSe);
         }
 
         private void Hold()
