@@ -27,7 +27,9 @@ namespace Yamamoto.Trial
 
         [Header("第3：台本")]
         [SerializeField, Tooltip("神：遺跡を彷徨う彼らの魂に安息はない。")] private DialogueScript _wandering;
-        [SerializeField, Tooltip("シスター：あの方々にも届くのでしょうか？／神：祈りを込めて撃ち、彼らの魂を解き放て")] private DialogueScript _bless;
+        [SerializeField, Tooltip("シスター：あの方々にも届くのでしょうか？")] private DialogueScript _bless;
+        [SerializeField, Tooltip("神：汝のロザリオに加護を授けた。…… 光が消えてから出す")] private DialogueScript _granted;
+        [SerializeField, Tooltip("心：……　最後の魂を見届けた後")] private DialogueScript _silence;
         [SerializeField, Tooltip("シスター：……どうか、神様のもとで安息を得られますように。")] private DialogueScript _prayer;
         [SerializeField, Tooltip("神：さあ、往くのだ。哀れな子羊たちのもとへ")] private DialogueScript _go;
         [SerializeField, Tooltip("一度も当てずに撃てなくなったときの小言")] private DialogueScript _scolding;
@@ -44,9 +46,12 @@ namespace Yamamoto.Trial
         [SerializeField, Min(0f), Tooltip("カメラが動き始めてから、最初の1体が歩き出すまで（秒）")] private float _enterDelay = 0.8f;
         [SerializeField, Min(0f), Tooltip("祈りの前に、光を見送る間（秒）")] private float _farewellSeconds = 0.6f;
         [SerializeField, Min(0f), Tooltip("祈りの後の間（秒）")] private float _afterPrayerSeconds = 0.9f;
-        [SerializeField, Min(0f), Tooltip("灯が先に進んでから、シスターが気づくまで（秒）")] private float _noticeSeconds = 0.5f;
+        [SerializeField, Min(0f), Tooltip("灯が先に進んでから、シスターが気づいて跳ねるまで（秒）")] private float _noticeSeconds = 0.15f;
+        [SerializeField, Min(0f), Tooltip("驚いて小さく跳ねる速さ（ユニット/秒）。第2の「お待ちください」と同じ")] private float _hopSpeed = 5f;
         [SerializeField, Range(0f, 1f), Tooltip("慌てて追いかける速さ")] private float _chaseSpeed = 0.8f;
-        [SerializeField, Min(0f)] private float _exitLampSpeed = 1.8f;
+        [SerializeField, Min(0f), Tooltip("先に行く灯の速さ。追いかけるシスターに抜かれない速さにする")] private float _exitLampSpeed = 4f;
+        [SerializeField, Min(0f), Tooltip("祈りの前に、灯をシスターからどれだけ右に置くか。近いと吹き出しが灯を隠す")] private float _prayerLampGap = 2.2f;
+        [SerializeField, Min(0.1f), Tooltip("灯がその場所へ動く秒数。遠いときは少し延びる")] private float _prayerLampSeconds = 0.9f;
 
         private bool _hinted;
 
@@ -77,9 +82,11 @@ namespace Yamamoto.Trial
             StartCoroutine(EnterSkeletons());
             yield return ShowPoint(_lowerPoint);
             yield return Say(_bless);
+            // 「授けた」と言う前に、授け終える。
             _audio.PlaySe(_blessSe);
             _glow.Flash();
             yield return _blessing.Play(_lamp.transform, _chest);
+            yield return Say(_granted);
         }
 
         private IEnumerator EnterSkeletons()
@@ -152,16 +159,37 @@ namespace Yamamoto.Trial
             _audio.PlaySe(_clearSe);
             for (float t = 0f; t < 2f && !Movement.IsGrounded; t += Time.deltaTime) yield return null;
             yield return new WaitForSeconds(_farewellSeconds);
-            yield return Face(-1);
+            // 灯に届いた魂を見届けてから、彼らのいた右を向く。
+            yield return Face(1);
+            yield return LeadLampRight();
+            yield return Say(_silence);
             yield return Say(_prayer);
             yield return new WaitForSeconds(_afterPrayerSeconds);
             yield return Say(_go);
             _lamp.SetMoveSpeed(_exitLampSpeed);
             _lamp.SetScrollingEnabled(true);
             yield return new WaitForSeconds(_noticeSeconds);
+            yield return Hop();
             // 暗転の間も走り続けるので、終わりを待たない。
             StartCoroutine(WalkTo(PlayerX + 8f, _chaseSpeed));
             yield return new WaitForSeconds(0.4f);
+        }
+
+        // 普通のジャンプではない、その場の小さな跳ね。着地したら終える。
+        private IEnumerator Hop()
+        {
+            Movement.GetComponent<Rigidbody2D>().linearVelocity = Movement.Axes.UpDirection * _hopSpeed;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            for (float t = 0f; t < 1f && !Movement.IsGrounded; t += Time.deltaTime) yield return null;
+        }
+
+        // 段差の下で戦い終えると、シスターが灯の下や右にいる。吹き出しに隠れず、先に進める場所へ灯を出す。
+        private IEnumerator LeadLampRight()
+        {
+            Vector2 lamp = _lamp.transform.position;
+            float far = PlayerX + _prayerLampGap - lamp.x;
+            if (far > 0f) yield return MoveLamp(lamp + Vector2.right * far, Mathf.Max(_prayerLampSeconds, far / 6f));
         }
     }
 }

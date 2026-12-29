@@ -24,6 +24,7 @@ namespace Yamamoto.Trial
         [SerializeField, Tooltip("契約ゲージと入れ替える試練名")] private GameObject _stageName;
         [SerializeField] private OfferingEffect _offering;
         [SerializeField] private TrialNoteCard _card;
+        [SerializeField, Tooltip("クリアの後、灯と一緒に画面の外へ歩く")] private TrialExitWalk _exitWalk;
 
         [Header("第7：台本")]
         [SerializeField, Tooltip("灯に集めた魂を〜無論だ")] private DialogueScript _contractTalk;
@@ -73,6 +74,7 @@ namespace Yamamoto.Trial
             _body.localPosition = _bodyHome;
             _offering.Clear();
             _card.Close();
+            _exitWalk.Stop();
             if (_dangerMark != null) _dangerMark.enabled = false;
             ShowContract(false);
         }
@@ -225,7 +227,8 @@ namespace Yamamoto.Trial
             yield return _card.Show(surplus ? _resultText : $"{_resultText}\n\n<size=85%>{_exampleText}</size>");
             if (!surplus) yield return Say(_whereGone);
             _audio.PlaySe(_clearSe);
-            yield return CloseStage();
+            // 退場もTabで飛ばせる。飛ばしたらすぐ暗転して次へ進む。
+            PlayScene(_exitWalk.Play(), CloseStage);
         }
     }
 }

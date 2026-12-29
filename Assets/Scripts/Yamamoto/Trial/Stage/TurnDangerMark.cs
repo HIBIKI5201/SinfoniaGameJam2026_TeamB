@@ -52,7 +52,7 @@ namespace Yamamoto.Trial
         private void LateUpdate()
         {
             // 重力を変えられない間は出さない。
-            bool show = _eye.GravityReady && !_gravity.IsRotating && Time.timeScale > 0f;
+            bool show = TrialDisplay.TurnDanger && _eye.GravityReady && !_gravity.IsRotating && Time.timeScale > 0f;
             for (int i = 0; i < _marks.Length; i++)
             {
                 TurnDanger danger = _danger.Get(Turns[i]);

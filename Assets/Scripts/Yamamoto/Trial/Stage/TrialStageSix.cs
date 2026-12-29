@@ -7,8 +7,10 @@ namespace Yamamoto.Trial
 {
     /// <summary>
     /// 第6試練「神の目」の進行。
+    /// 上の縦穴の左の壁を歩いて来て、分かれ道の中央に下りる。
     /// 分かれ道と曲がり角の2か所でカンテラを止め、進路と重力変更の予約を順に試してもらう。
-    /// 誤った進路を選んだときは、カンテラを止めも戻しもしない。自分で選び直すか、場外からの復帰になる。
+    /// 誤った進路を選んでも、カンテラは止めも戻しもしない。小言と案内を出すだけで、操作も止めない。
+    /// 自分で選び直すか、置いていかれて場外からの復帰になる。
     /// </summary>
     [DefaultExecutionOrder(460)] // TrialSessionの後
     public sealed class TrialStageSix : TrialStageFlow
@@ -16,7 +18,14 @@ namespace Yamamoto.Trial
         [Header("場所")]
         [SerializeField, Tooltip("分かれ道の中央。カンテラが止まる")] private Transform _fork;
         [SerializeField, Tooltip("左の曲がり角。カンテラが止まる")] private Transform _corner;
+        [SerializeField, Tooltip("終点。曲がり角から上へ来たときだけ使う")] private TrialZone _goal;
         [SerializeField, Tooltip("曲がり角の手前の練習地点。左へ進み始めてから使う")] private TrialZone _checkpoint;
+
+        [SerializeField, Tooltip("始めのシスターの位置。縦穴の左の壁に立つ")] private Transform _entry;
+        [SerializeField, Tooltip("始めのカンテラの位置")] private Transform _lampEntry;
+        [SerializeField, Tooltip("シスターがこの高さまで下りたら、大地の向きが下へ戻る")] private Transform _turnPoint;
+        [SerializeField, Tooltip("道の外側。来た道と出口の先もここに入る")] private TrialSurroundings _surroundings;
+        [SerializeField, Tooltip("クリアの後、灯と一緒に画面の外へ歩く")] private TrialExitWalk _exitWalk;
 
         [SerializeField] private TrialSoulHud _soulHud;
 
@@ -45,32 +54,34 @@ namespace Yamamoto.Trial
         [SerializeField, Range(0f, 1f), Tooltip("案内の高さ。0で画面の下端")] private float _guideHeight = 0.13f;
 
         [Header("導入（第8の冒頭と構図を合わせる）")]
-        [SerializeField, Tooltip("始めの位置。カンテラからの横の距離")] private float _startOffset = -1.2f;
+        [SerializeField, Range(0f, 1f), Tooltip("左の壁を歩いて来る速さ")] private float _entrySpeed = 0.6f;
+        [SerializeField, Min(0f), Tooltip("灯が縦穴を下りてくる時間")] private float _entrySeconds = 2.8f;
         [SerializeField, Tooltip("振り返る位置")] private float _turnOffset = 3.5f;
         [SerializeField, Tooltip("戻って立つ位置。操作もここから始まる")] private float _homeOffset = 2.2f;
         [SerializeField, Range(0f, 1f)] private float _walkSpeed = 0.35f;
-        [SerializeField, Min(0f), Tooltip("灯が上から下りてきて止まるまで")] private float _arriveSeconds = 0.6f;
-        [SerializeField, Min(0f)] private float _arriveHeight = 0.8f;
+        [SerializeField, Min(0f), Tooltip("大地の向きが変わってから、灯が分かれ道の中央に着くまで")] private float _arriveSeconds = 0.6f;
         [SerializeField, Min(0f), Tooltip("灯が来ないことに気づくまで")] private float _noticeSeconds = 0.35f;
         [SerializeField, Min(0f), Tooltip("左右を見渡すとき、片側を見る時間")] private float _lookSeconds = 0.35f;
 
         [Header("進行")]
         [SerializeField, Min(0f), Tooltip("誤った進路にこれだけ進んだら小言を出す（秒）")] private float _wrongSeconds = 1.5f;
-        [SerializeField, Min(0f), Tooltip("クリア後のカンテラの速さ")] private float _exitLampSpeed = 1.8f;
-        [SerializeField, Min(0f)] private float _exitSeconds = 0.5f;
 
         // 神の目を授かるまで使えない能力。外している間は、進路の輪と矢印も描かれない。
         private const PlayerAbility Gift = PlayerAbility.DivineEye | PlayerAbility.Route | PlayerAbility.ReserveTurn;
 
+        private const int LeftWall = 3; // 左が下の向き
+
         private DivineEyeController _eye;
         private GravityController _gravity;
         private TurnDangerMark _dangerMark;
-        private Vector2 _checkpointSize;
+        private Vector2 _checkpointSize, _goalSize;
+        private Vector2 _start; // 操作を始める場所
         private float _wrongTime;
         private string _shownText, _reply;
         private float _replyLeft;
         private bool _routeChosen; // 神の目を開いている間に進路を選び、まだ結果が出ていない
         private bool _atCorner, _reserveTold, _scolded, _hinted, _lookedOnly;
+        private bool _onExitWay; // 灯が曲がり角から上への道にいる
 
         private bool Halted => !_lamp.IsScrolling;
         private bool OnFloor => Movement.Axes.UpDirection == Vector2.up;
@@ -82,6 +93,7 @@ namespace Yamamoto.Trial
             _eye.DirectionConfirmed += OnRoute;
             _gravity = _shooter.GetComponent<GravityController>();
             _checkpointSize = _checkpoint.size;
+            _goalSize = _goal.size;
             yield return base.Start();
         }
 
@@ -93,8 +105,11 @@ namespace Yamamoto.Trial
             _replyLeft = 0f;
             _routeChosen = false;
             _atCorner = _reserveTold = _scolded = _hinted = _lookedOnly = false;
-            _checkpoint.size = Vector2.zero;
+            _checkpoint.size = _goal.size = Vector2.zero;
+            _onExitWay = false;
             _soulHud.Show(false);
+            _surroundings.Open();
+            _exitWalk.Stop();
             if (_dangerMark != null) _dangerMark.enabled = false;
         }
 
@@ -103,14 +118,16 @@ namespace Yamamoto.Trial
         protected override void PrepareOpening()
         {
             _session.Withhold(Gift);
-            PlacePlayerX(_fork.position.x + _startOffset);
-            PlaceLamp((Vector2)_fork.position + Vector2.up * _arriveHeight);
+            _start = Movement.transform.position;
+            _gravity.SetGravity(LeftWall);
+            Movement.PlaceAt(_entry.position);
+            PlaceLamp(_lampEntry.position);
         }
 
         protected override IEnumerator Opening()
         {
             float center = _fork.position.x;
-            yield return MoveLamp(_fork.position, _arriveSeconds);
+            yield return ComeDown();
             yield return Say(_ask);
             yield return WalkTo(center + _turnOffset, _walkSpeed);
             yield return new WaitForSeconds(_noticeSeconds);
@@ -124,10 +141,33 @@ namespace Yamamoto.Trial
             yield return Say(_lend);
         }
 
+        // 左の壁を床にして縦穴を下り、分かれ道の手前で大地の向きが戻って、中央に下りる。
+        private IEnumerator ComeDown()
+        {
+            StartCoroutine(MoveLamp(new Vector2(_fork.position.x, _turnPoint.position.y - 1.6f), _entrySeconds));
+            // 壁を歩く演出なので、横歩き専用のWalkToは使わない。
+            _shooter.GetComponent<PlayerMovementInput>().enabled = false;
+            Movement.SetMovementLocked(false);
+            for (float t = 0f; t < 6f && Movement.transform.position.y > _turnPoint.position.y; t += Time.deltaTime)
+            {
+                Movement.SetHorizontalInput(_entrySpeed * Vector2.Dot(Movement.Axes.RightDirection, Vector2.down));
+                yield return null;
+            }
+            Movement.SetHorizontalInput(0f);
+            StartCoroutine(MoveLamp(_fork.position, _arriveSeconds));
+            if (!_gravity.TryRotateGravity(1)) _gravity.SetGravity(0);
+            for (float t = 0f; t < 3f && (_gravity.IsRotating || !Movement.IsGrounded); t += Time.deltaTime) yield return null;
+            LockPlayer(true);
+            yield return new WaitForSeconds(_noticeSeconds);
+        }
+
         protected override IEnumerator FinishOpening()
         {
+            // 壁を歩いている途中や、回っている途中で飛ばされても、同じ床に立たせる。
+            if (_gravity.IsRotating || Movement.Axes.GravityDirection != Vector2.down) _gravity.SetGravity(0);
             PlaceLamp(_fork.position);
-            PlacePlayerX(_fork.position.x + _homeOffset);
+            Movement.PlaceAt(_start);
+            _surroundings.Close();
             yield return Face(-1);
             // 会話を飛ばしたときも、ここで必ず授かる。
             _session.Withhold(PlayerAbility.None);
@@ -162,6 +202,7 @@ namespace Yamamoto.Trial
             // 分かれ道で選ぶ前に先へ歩いても、練習地点を更新しない。
             if (_lamp.transform.position.x < _fork.position.x - 3f) _checkpoint.size = _checkpointSize;
             StopAtCorner();
+            WatchGoal();
             WatchWrongWay();
             WatchSameWay();
             if (Free) UpdateGuide();
@@ -178,8 +219,11 @@ namespace Yamamoto.Trial
 
         private void StopAtCorner()
         {
+            Vector2 at = _lamp.transform.position;
+            // 右へ戻ったら、次に来たときにもう一度止める。
+            if (at.x > _corner.position.x + 0.5f) _atCorner = false;
             if (!_atCorner && _lamp.IsScrolling && _lamp.MoveDirection == Vector2.left &&
-                _lamp.transform.position.x <= _corner.position.x)
+                at.x <= _corner.position.x && Mathf.Abs(at.y - _corner.position.y) < 1f)
             {
                 _atCorner = true;
                 _session.StopLamp();
@@ -200,18 +244,31 @@ namespace Yamamoto.Trial
             }
             _wrongTime += Time.deltaTime;
             if (_scolded || _wrongTime < _wrongSeconds || _eye.IsDivineEyeActive) return;
+            // 時間も灯も止めない短い発話。ほかの会話の途中なら、終わってから出す。
+            if (!ScoldingHeard && !_dialogue.Play(_scolding)) return;
             _scolded = true;
             // 「もう一度見よ」と言われた直後に、選び直せるようにする。
             _eye.RestoreDirection();
-            if (!ScoldingHeard) SayWhileStopped(_scolding);
         }
 
-        // 正しい道は「曲がり角まで左、そこから上」。
+        // 正しい道は「曲がり角まで左、そこから上」。道から外れていれば、そこへ戻る向きも正しい。
         private bool IsWrongWay()
         {
             if (Halted) return false;
-            Vector2 direction = _lamp.MoveDirection;
-            return direction != (_atCorner ? Vector2.up : Vector2.left);
+            Vector2 offset = _lamp.transform.position - _corner.position, right;
+            if (Mathf.Abs(offset.x) < 0.5f) right = Vector2.up;
+            else if (Mathf.Abs(offset.y) >= 1f) right = offset.y > 0f ? Vector2.down : Vector2.up;
+            else right = offset.x > 0f ? Vector2.left : Vector2.right;
+            return _lamp.MoveDirection != right;
+        }
+
+        // 灯は壁の中も進めるので、来た道などから横切って終点に入っても、クリアにしない。
+        private void WatchGoal()
+        {
+            Vector2 offset = _lamp.transform.position - _corner.position;
+            if (Mathf.Abs(offset.x) > 0.5f) _onExitWay = false;
+            else if (_atCorner && Mathf.Abs(offset.y) < 1f) _onExitWay = true;
+            _goal.size = _onExitWay ? _goalSize : Vector2.zero;
         }
 
         // 今と同じ向きを選ぶと、進路は決まらず通知も来ない。何も起きなかったように見えないよう、一言返す。
@@ -306,16 +363,13 @@ namespace Yamamoto.Trial
         {
             _dangerMark.enabled = false;
             _soulHud.Show(false);
+            _surroundings.Open();
             _glow.Flash();
             _audio.PlaySe(_clearSe);
-            // 壁を歩く演出なので、横歩き専用のWalkToは使わない。入力の受け付けは、暗転後に土台が戻す。
-            _shooter.GetComponent<PlayerMovementInput>().enabled = false;
-            Movement.SetMovementLocked(false);
-            // 壁を床にして、灯と一緒に上へ歩く。
-            Movement.SetHorizontalInput(_walkSpeed * Vector2.Dot(Movement.Axes.RightDirection, Vector2.up));
-            _lamp.SetMoveSpeed(_exitLampSpeed);
-            _lamp.SetScrollingEnabled(true);
-            yield return _curtain.Wait(_exitSeconds);
+            // 着地の途中なら少し待つ。横穴や空中など、歩いて出られない所にいれば TrialExitWalk が左の壁へ移す。
+            LockPlayer(true);
+            for (float t = 0f; t < 1f && (_gravity.IsRotating || !Movement.IsGrounded); t += Time.deltaTime) yield return null;
+            yield return _exitWalk.Play();
         }
 
         protected override void OnDestroy()

@@ -37,6 +37,7 @@ namespace Yamamoto.Trial
         [Header("ソウル")]
         [Min(0)] public int startSouls = 100;
         [Min(0), Tooltip("撃とうとして足りないときに補充する量。0なら補充しない")] public int refillSouls = 100;
+        [Tooltip("撃って0になったら、次に撃つのを待たずにその場で補充する（第4）")] public bool refillsAtZero;
 
         [Header("契約（第7・第8）")]
         [Min(1)] public int quota = 300;

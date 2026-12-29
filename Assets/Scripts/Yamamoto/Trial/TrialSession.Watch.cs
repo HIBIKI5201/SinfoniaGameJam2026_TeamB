@@ -100,6 +100,8 @@ namespace Yamamoto.Trial
                 _bootsFired = false;
                 if (Stage.task == TrialTask.LandAtGoal && !_world.Inside(TrialZoneKind.Goal, Body)) Notify(TrialNoticeKind.BootsMissed);
             }
+            // 撃ったのと同じフレームで足すので、押したままの連射は途切れない。
+            if (Stage.refillsAtZero && _souls.CurrentSoul <= 0) Refill(0);
             WatchDanger();
             WatchContract(dt);
             if (Cleared) return;
@@ -229,7 +231,12 @@ namespace Yamamoto.Trial
         // 撃とうとした瞬間に足りなければ補充する。直後に射撃側がもう一度残高を調べるので、その1発から撃てる。
         private void OnSoulsShort(int cost)
         {
-            if (!Playing || !Stage.IsPractice || Stage.task == TrialTask.PracticeContract || Stage.refillSouls <= 0) return;
+            if (Playing) Refill(cost);
+        }
+
+        private void Refill(int cost)
+        {
+            if (!Stage.IsPractice || Stage.task == TrialTask.PracticeContract || Stage.refillSouls <= 0) return;
             int amount = Mathf.Max(Stage.refillSouls, cost);
             _souls.AddSoul(amount);
             Notify(TrialNoticeKind.SoulsRefilled, _hitEnemy ? amount : -amount);

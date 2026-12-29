@@ -20,10 +20,12 @@ namespace Yamamoto.Trial
         [SerializeField, Tooltip("幕が開いたときのシスターの位置")] private Transform _entry;
         [SerializeField, Tooltip("幕が開いたときのカンテラの位置")] private Transform _lampEntry;
         [SerializeField, Tooltip("操作を始めるときのカンテラの位置")] private Transform _lampStart;
-        [SerializeField, Tooltip("道をふさぐ右の壁の面")] private Transform _wall;
+        [SerializeField, Tooltip("壁の前で神と話すときのシスターの位置")] private Transform _talkPoint;
+        [SerializeField, Min(0f), Tooltip("壁から後ずさる長さ。Startの目印は、壁に触れた位置からこれだけ左に置く")] private float _backDistance = 1f;
         [SerializeField, Tooltip("この高さから180度の案内を出す")] private Transform _reversePoint;
         [SerializeField, Tooltip("右の壁の床が切れる高さ。ここを越えた壁に立つまで、灯は先へ行かない")] private Transform _gapPoint;
         [SerializeField, Tooltip("灯が止まる一番上の位置")] private Transform _lampGoal;
+        [SerializeField, Tooltip("クリアの後、灯と一緒に画面の外へ歩く")] private TrialExitWalk _exitWalk;
         [SerializeField, Min(0f), Tooltip("灯がシスターより先を行く距離")] private float _lead = 2.5f;
 
         [Header("画面")]
@@ -44,11 +46,12 @@ namespace Yamamoto.Trial
         [Header("演出（秒）")]
         [SerializeField, Range(0.1f, 1f), Tooltip("壁まで歩く速さ。1で走る速さ")] private float _walkSpeed = 0.5f;
         [SerializeField, Range(0.1f, 1f), Tooltip("後ろ歩きの速さ")] private float _backSpeed = 0.35f;
-        [SerializeField, Min(0f), Tooltip("壁に当たったまま足を動かす時間")] private float _pushSeconds = 0.8f;
+        [SerializeField, Range(0.1f, 2f), Tooltip("後ろ歩きの足の動き。遅いと、足を動かさずに滑って見える")] private float _backStepRate = 1f;
+        [SerializeField, Min(0f), Tooltip("壁に当たったまま足を動かす時間")] private float _pushSeconds = 0.25f;
         [SerializeField, Min(0f), Tooltip("飛ばしたときに、灯が最後の位置へ移る時間")] private float _settleSeconds = 0.35f;
         [SerializeField, Min(0f), Tooltip("危険予告の案内を出しておく時間")] private float _dangerSeconds = 3.5f;
         [SerializeField, Min(0f), Tooltip("達成した案内が消えるまで、次の案内を待つ時間")] private float _guideGap = 0.8f;
-        [SerializeField, Min(0f), Tooltip("上の壁に着いてから暗転するまで")] private float _clearSeconds = 0.7f;
+        [SerializeField, Min(0f), Tooltip("上の壁に着いてから、灯と歩き出すまで")] private float _clearSeconds = 0.4f;
 
         private static readonly int MotionId = Animator.StringToHash("Motion");
         private static readonly int WalkRateId = Animator.StringToHash("WalkRate");
@@ -82,6 +85,7 @@ namespace Yamamoto.Trial
         {
             base.ResetStage();
             StopActing();
+            _exitWalk.Stop();
             _soulHud.Show(false);
             if (_marks != null) _marks.enabled = false;
             _turned = _dangerSeen = _crossed = _circled = _backOnFloor = false;
@@ -106,15 +110,13 @@ namespace Yamamoto.Trial
         protected override IEnumerator Opening()
         {
             StartCoroutine(MoveLamp(_lampStart.position, 0.8f));
-            yield return WalkTo(_start.x, 0.8f);
+            yield return WalkTo(_talkPoint.position.x, 0.8f);
             yield return new WaitForSeconds(0.3f);
             yield return Say(_explain, IsTrue);
 
-            yield return WalkTo(_wall.position.x, _walkSpeed, 1.5f);
+            yield return WalkTo(_start.x + _backDistance + 0.03f, _walkSpeed);
             yield return PushWall();
-            _facingWall = true;
-            yield return WalkTo(_start.x, _backSpeed);
-            _facingWall = false;
+            yield return BackAway();
             yield return Say(_puzzled);
         }
 
@@ -123,11 +125,25 @@ namespace Yamamoto.Trial
         // 進めないので速さは0。いつもの絵の選び方を休ませて、歩く絵だけを流す。
         private IEnumerator PushWall()
         {
-            _animation.enabled = false;
-            _animator.SetFloat(WalkRateId, _walkSpeed);
-            _animator.SetInteger(MotionId, WalkMotion);
+            PlayWalk(_walkSpeed);
             yield return new WaitForSeconds(_pushSeconds);
+        }
+
+        // 歩く絵を逆から流し、壁を向いたまま下がる。向きは、会話が終わって操作を始めるまで変えない。
+        private IEnumerator BackAway()
+        {
+            _facingWall = true;
+            PlayWalk(-_backStepRate);
+            // 壁の前で止まった場所から測る。WalkToは0.05手前で止まるので、その分だけ先を指す。
+            yield return WalkTo(PlayerX - _backDistance - 0.05f, _backSpeed);
             _animation.enabled = true;
+        }
+
+        private void PlayWalk(float rate)
+        {
+            _animation.enabled = false;
+            _animator.SetFloat(WalkRateId, rate);
+            _animator.SetInteger(MotionId, WalkMotion);
         }
 
         private void StopActing()
@@ -168,15 +184,22 @@ namespace Yamamoto.Trial
             float lamp = _lamp.transform.position.y;
             float limit = _crossed ? _lampGoal.position.y : _gapPoint.position.y - _lead * 0.5f;
             bool move = (_turned || height > lamp) && lamp < limit && lamp - height < _lead;
-            if (move) _session.StartLamp();
-            else _session.StopLamp();
+            if (!move)
+            {
+                _session.StopLamp();
+                return;
+            }
+            _session.StartLamp();
+            // 始めは会話の邪魔にならない左寄りにいるので、上りながら道の中央へ寄る。
+            Vector2 lampPoint = _lamp.transform.position;
+            PlaceLamp(new Vector2(Mathf.MoveTowards(lampPoint.x, _gapPoint.position.x, Time.deltaTime), lampPoint.y));
         }
 
         // 最初の回転ができるまでは、教えることを1つに絞る。
         private void WatchDanger()
         {
             if (_dangerLeft > 0f) _dangerLeft -= Time.deltaTime;
-            if (!_turned || _dangerSeen || _guideWait > 0f || _dialogue.IsPlaying) return;
+            if (!TrialDisplay.TurnDanger || !_turned || _dangerSeen || _guideWait > 0f || _dialogue.IsPlaying) return;
             _marks.enabled = true;
             var danger = _session.Danger;
             if ((danger.Get(-1) | danger.Get(1) | danger.Get(2)) == TurnDanger.None) return;
@@ -262,7 +285,7 @@ namespace Yamamoto.Trial
             base.LateUpdate();
             // 画面が回っても、案内はいつも画面の下に出す。
             _guidePoint.position = _lamp.transform.position + Camera.main.transform.rotation * _guideOffset;
-            // 後ろ歩きの間だけ、進む向きではなく壁の方を向かせる。
+            // 後ろ歩きからは、進む向きではなく壁の方を向かせる。
             if (_facingWall) _picture.flipX = false;
         }
 
@@ -275,6 +298,7 @@ namespace Yamamoto.Trial
             _glow.Flash();
             _audio.PlaySe(_clearSe);
             yield return new WaitForSeconds(_clearSeconds);
+            yield return _exitWalk.Play();
         }
     }
 }
