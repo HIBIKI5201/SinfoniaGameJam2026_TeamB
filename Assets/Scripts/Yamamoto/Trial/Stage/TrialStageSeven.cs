@@ -39,9 +39,7 @@ namespace Yamamoto.Trial
         [Header("第7：文章")]
         [SerializeField, TextArea] private string _ruleText = "射撃と奉納には同じソウルを使う。\n必要数を確認しよう";
         [SerializeField, TextArea] private string _resultText =
-            "契約を果たすと、ライフが1回復します（上限まで）。\n奉納後に残ったソウルの80％を、次の契約に繰り越します。";
-        [SerializeField, TextArea] private string _exampleText =
-            "例　奉納後に100ソウル残った場合、\n次に繰り越すのは80ソウル";
+            "契約を果たすと、ライフが1回復します（上限まで）。\n奉納後に残ったソウルから一定割合が差し引かれ、\n残りは次の契約に繰り越されます。";
         [SerializeField] private string _chestGuide = "地面を歩いて宝箱に触れよう";
         [SerializeField] private string _countGuide = "練習のため、奉納の刻限を早めます";
         [SerializeField, Min(0f)] private float _countGuideSeconds = 4f;
@@ -56,6 +54,7 @@ namespace Yamamoto.Trial
         [SerializeField, Range(0f, 1f), Tooltip("案内を出す高さ。0が画面の下、1が上")] private float _guideHeight = 0.125f;
 
         private TurnDangerMark _dangerMark;
+        private MiasmaRenderer _lampView; // 灯のまわりの輪、矢印、円
         private Collider2D _chestArea, _bodyBox;
         private Vector3 _bodyHome;
         private bool _chestDone, _countShown, _hinted;
@@ -65,6 +64,7 @@ namespace Yamamoto.Trial
             _bodyHome = _body.localPosition;
             _chestArea = _chest.GetComponent<Collider2D>();
             _bodyBox = _shooter.GetComponent<BoxCollider2D>();
+            _lampView = _camera.GetComponent<MiasmaRenderer>();
             return base.Start();
         }
 
@@ -73,6 +73,7 @@ namespace Yamamoto.Trial
             base.ResetStage();
             _chestDone = _countShown = _hinted = false;
             _body.localPosition = _bodyHome;
+            _lampView.KeepLamp = false;
             _offering.Clear();
             _card.Close();
             _exitWalk.Stop();
@@ -110,7 +111,7 @@ namespace Yamamoto.Trial
         // 心の声を読み終わるまで、カメラを宝箱に留める。
         private IEnumerator LookAtChest()
         {
-            // 輪と矢印は画面の中央に出るので、カメラが灯から離れる間は隠す。
+            // 輪と矢印は画面の中央に出るので、カメラが灯から離れる間は隠す。後ろの円も一緒に隠れる。
             _session.Withhold(PlayerAbility.All);
             _pan.Holding = true;
             var look = StartCoroutine(ShowPoint(_chestView));
@@ -206,12 +207,15 @@ namespace Yamamoto.Trial
         protected override IEnumerator Ending()
         {
             StopPlay();
+            // ソウルが減る様子を見せるため、昇り終わるまで灯のまわりの表示だけを残す。
+            _lampView.KeepLamp = true;
             _dangerMark.enabled = false;
             for (float t = 0f; t < 2f && !Movement.IsGrounded; t += Time.deltaTime) yield return null;
             yield return ZoomTo(NormalView * _offeringZoom, 0.7f);
             _offering.Play();
             yield return _hudContract.ShowPayment();
             while (_offering.Playing) yield return null;
+            _lampView.KeepLamp = false;
             yield return ZoomTo(NormalView, 0.6f);
             yield return Say(_praise);
             if (_hudContract.Surplus > 0) yield return Say(_decreased);
@@ -221,11 +225,11 @@ namespace Yamamoto.Trial
         protected override IEnumerator FinishEnding()
         {
             StopPlay();
+            _lampView.KeepLamp = false; // 奉納の途中で飛ばしたとき
             _offering.Clear();
             StartCoroutine(ZoomTo(NormalView, 0.3f));
-            bool surplus = _hudContract.Surplus > 0;
-            yield return _card.Show(surplus ? _resultText : $"{_resultText}\n\n<size=85%>{_exampleText}</size>");
-            if (!surplus) yield return Say(_whereGone);
+            yield return _card.Show(_resultText);
+            if (_hudContract.Surplus == 0) yield return Say(_whereGone);
             _audio.PlaySe(_clearSe);
             _surroundings.Open();
             // 退場もTabで飛ばせる。飛ばしたらすぐ暗転して次へ進む。

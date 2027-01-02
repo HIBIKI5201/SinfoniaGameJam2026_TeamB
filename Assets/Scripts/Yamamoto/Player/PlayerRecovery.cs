@@ -33,6 +33,12 @@ namespace Yamamoto.Player
         /// <summary>試練用。穴の底など、復帰先にしない場所。本編ではnull。</summary>
         internal Predicate<Vector2> Avoid { get; set; }
 
+        /// <summary>ボス部屋の範囲。入れると部屋の中だけに戻し、戻せる場所がなければ残機に関係なく敗北を通知する。</summary>
+        internal Rect? Room { get; set; }
+
+        /// <summary>復帰後の無敵の倍率。本編で難易度ごとに変える。</summary>
+        internal float ProtectionRate { get; set; } = 1f;
+
         /// <summary>転移の開始。引数はライフを減らしたか。</summary>
         public event Action<bool> Started;
         /// <summary>再構築の完了。</summary>
@@ -82,7 +88,7 @@ namespace Yamamoto.Player
             _life = life;
             _area = area;
             _audio = FindFirstObjectByType<GroupAudioPlayer>();
-            if (_area != null) _spot = new RecoverySpot(_settings, _box, _area.Lamp) { Avoid = Avoid };
+            if (_area != null) _spot = new RecoverySpot(_settings, _box, _area.Lamp, Room) { Avoid = Avoid };
             // 初めて落ちた瞬間に引っかからないよう、光と音をここで用意しておく。
             _light ??= new RecoveryLight(_settings);
             LoadSound(_settings.dissolveSe);
@@ -145,6 +151,12 @@ namespace Yamamoto.Player
             if (!found && !Rewound && Waiting)
             {
                 _area.Rearm();
+                return;
+            }
+
+            if (!found && Room.HasValue)
+            {
+                _game.RequestDefeat(DefeatReason.Miasma);
                 return;
             }
 
@@ -223,7 +235,7 @@ namespace Yamamoto.Player
         // 無敵を付け、待たせていたLast Standを必要なら発動する。
         private void Settle()
         {
-            _damage.ProtectAfterRecovery(_grantsProtection ? _settings.protectionSeconds : 0f);
+            _damage.ProtectAfterRecovery(_grantsProtection ? _settings.protectionSeconds * ProtectionRate : 0f);
             HoldsLastStand = false;
             _damage.LivesChanged(_life.RemainingLives);
         }

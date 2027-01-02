@@ -1,9 +1,11 @@
 using UnityEngine;
+using Yamamoto.Emotion;
 
 namespace Yamamoto.EnemySpawn
 {
     /// <summary>
     /// 幽霊の見た目。浮遊中は淡い藤色、カンテラに憑依すると濃い紫に変わり、倒されると紫の粒子になって消える。
+    /// カンテラに気づいた瞬間には、頭上に「！」を出す。
     /// 結果を読んで見た目だけを変える。憑依・当たり判定・報酬・音には触らない。
     /// 地上の敵の EnemyVisual は EnemyMovement が必要なので、動きが違う幽霊には使わない。
     /// </summary>
@@ -24,6 +26,12 @@ namespace Yamamoto.EnemySpawn
         [SerializeField, Min(0.01f), Tooltip("憑依したときに色が変わり切るまでの秒数")]
         private float _changeSeconds = 0.25f;
 
+        [Header("カンテラに気づいたときの「！」")]
+        [SerializeField, Tooltip("幽霊の中心から「！」の下の端まで（画面の右、上）")]
+        private Vector2 _noticeOffset = new Vector2(0f, 0.75f);
+        [SerializeField, Min(0f), Tooltip("見せる秒数。この後、短くフェードする")]
+        private float _noticeSeconds = 0.5f;
+
         private GhostControler _ghost;
         private EnemyData _data;
         private Transform _camera;
@@ -34,6 +42,7 @@ namespace Yamamoto.EnemySpawn
             _ghost = GetComponent<GhostControler>();
             _data = GetComponent<EnemyData>();
             EnemyData.Died += OnDied;
+            _ghost.Noticed += OnNoticed;
         }
 
         private void Start()
@@ -48,7 +57,14 @@ namespace Yamamoto.EnemySpawn
             _sprite.color = _floatColor;
         }
 
-        private void OnDestroy() => EnemyData.Died -= OnDied;
+        private void OnDestroy()
+        {
+            EnemyData.Died -= OnDied;
+            _ghost.Noticed -= OnNoticed;
+        }
+
+        private void OnNoticed() =>
+            EmotionIcon.Show(EmotionKind.Exclamation, _sprite.transform, _noticeOffset, _noticeSeconds);
 
         // Animator が絵を変えた後に、色と向きを決める。
         private void LateUpdate()
@@ -62,7 +78,12 @@ namespace Yamamoto.EnemySpawn
         // 本体は撃破と同時に非表示になるので、絵と粒子だけを複製して最後まで見せる。複製に判定はない。
         private void OnDied(EnemyData enemy)
         {
-            if (enemy != _data || !gameObject.scene.isLoaded) return;
+            if (enemy == _data && gameObject.scene.isLoaded) PlayDeath();
+        }
+
+        /// <summary>消える絵だけを出す。黄金のバリアで弾くときは、撃破の通知なしでこれだけを使う。</summary>
+        internal void PlayDeath()
+        {
             var copy = Instantiate(_sprite, _sprite.transform.position, _sprite.transform.rotation);
             copy.gameObject.AddComponent<EnemyDeathEffect>().Play("Death", _death.length, 0f);
             // 粒子は複製の子なので、絵と一緒に消える。

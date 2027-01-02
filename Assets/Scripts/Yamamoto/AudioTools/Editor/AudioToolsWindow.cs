@@ -312,7 +312,7 @@ namespace Yamamoto.AudioTools.Editor
         /// </summary>
         private AudioGroupDocument GetDocument(string path)
         {
-            if (string.IsNullOrEmpty(path) || !path.StartsWith(AudioGroupDocument.Data, StringComparison.Ordinal)) return null;
+            if (string.IsNullOrEmpty(path) || !AudioGroupDocument.IsManaged(path)) return null;
             AudioGroupDocument doc = _state.Documents.Find(x => x.Path == path);
             if (doc != null) return doc;
             try
@@ -354,10 +354,9 @@ namespace Yamamoto.AudioTools.Editor
         }
 
         /// <summary>
-        ///     専用の保存フォルダーだけを検索する。
+        ///     保存フォルダーの外にあるものも含めて、グループの一覧を作り直す。
         /// </summary>
-        private void RefreshPaths() => _paths = AssetDatabase.FindAssets("t:AudioGroup", new[] { AudioGroupDocument.Data.TrimEnd('/') })
-            .Select(AssetDatabase.GUIDToAssetPath).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        private void RefreshPaths() => _paths = AudioGroupDocument.FindPaths();
 
         /// <summary>
         ///     大文字・小文字によらず検索語を照合する。

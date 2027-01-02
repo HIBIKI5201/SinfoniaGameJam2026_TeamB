@@ -2,8 +2,21 @@ using UnityEngine;
 
 public enum DefeatReason { None, Life, Contract, Miasma }
 
+/// <summary>ボス戦の結果。ボスと戦わなかったときは作らない。</summary>
+public sealed class BossRecord
+{
+    public string Name;
+    public bool IsSlain;
+    public float Seconds;
+    public int BrokenParts, PartCount;
+    public float TimeRate;
+    // 難易度の倍率を掛けた後の得点
+    public int RoadScore, PartScore, KillScore;
+}
+
 public static class ResultData
 {
+    public static BossRecord Boss;
     public static DefeatReason Reason;
     public static int Shortage;
     public static bool IsClear;
@@ -23,7 +36,8 @@ public static class ResultData
     {
         if (registered || (!IsClear && Reason == DefeatReason.None)) return;
         registered = true;
-        Rank = Yamamoto.Integration.LocalRanking.Register(TotalScore, Difficulty, IsClear, out bool best);
+        Rank = Yamamoto.Integration.LocalRanking.Register(TotalScore, Difficulty, IsClear,
+            Boss != null && Boss.IsSlain, out bool best);
         IsNewRecord = best;
     }
 
@@ -31,6 +45,7 @@ public static class ResultData
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Reset()
     {
+        Boss = null;
         Reason = DefeatReason.None;
         Shortage = 0;
         IsClear = false;

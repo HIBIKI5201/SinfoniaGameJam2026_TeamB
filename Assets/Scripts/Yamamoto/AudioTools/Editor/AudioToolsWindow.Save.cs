@@ -129,7 +129,7 @@ namespace Yamamoto.AudioTools.Editor
             bool empty = IsEmptySave(target);
             if (empty)
             {
-                string action = target.New ? "不要なら下書きを破棄できます。" : "不要ならグループを削除できます。";
+                string action = target.New ? "不要なら下書きを破棄できます。" : target.OutsideData ? "" : "不要ならグループを削除できます。";
                 EditorGUILayout.HelpBox($"「{GroupName(target.Path)}」{AudioGroupDraft.EMPTY_MESSAGE}\n" +
                     "［登録済みグループを編集］で音源を追加できます。" + action, MessageType.Warning);
             }

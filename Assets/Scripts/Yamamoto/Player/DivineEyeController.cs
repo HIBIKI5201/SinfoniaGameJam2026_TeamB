@@ -214,6 +214,17 @@ namespace Yamamoto.Player
             OnDivineEyeStateChanged?.Invoke(false);
         }
 
+        /// <summary>
+        /// 選んだ進路と重力の予約だけを捨てる。神の目は開いたまま、止まっている時間にも触らない。
+        /// ブラウザーで別の画面へ移ると右ボタンを離したことになるので、戻ったときに確定させないために使う。
+        /// </summary>
+        internal void DiscardReservation()
+        {
+            if (!IsDivineEyeActive) return;
+            RoutePreview = default;
+            PlannedTurns = 0;
+        }
+
         internal void RestoreDirection()
         {
             if (!_ended) _nextDirection = _nextGravity = 0;

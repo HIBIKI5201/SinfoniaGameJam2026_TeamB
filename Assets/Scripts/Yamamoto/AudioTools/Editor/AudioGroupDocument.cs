@@ -25,6 +25,25 @@ namespace Yamamoto.AudioTools.Editor
         /// </summary>
         internal static string Data => Root + "/Data/";
 
+        /// <summary>
+        ///     調整の対象になるグループを、プロジェクト全体から名前順に集める。付属のサンプルは含めない。
+        /// </summary>
+        internal static string[] FindPaths() => AssetDatabase.FindAssets("t:AudioGroup", new[] { "Assets" })
+            .Select(AssetDatabase.GUIDToAssetPath).Where(IsManaged)
+            .OrderBy(x => FilePath.GetFileNameWithoutExtension(x), StringComparer.Ordinal).ThenBy(x => x, StringComparer.Ordinal).ToArray();
+
+        /// <summary>
+        ///     このツールで開いてよい場所か調べる。付属のサンプルは編集させない。
+        /// </summary>
+        internal static bool IsManaged(string path) => path.StartsWith("Assets/", StringComparison.Ordinal) &&
+            !path.StartsWith(Root + "/Preview/", StringComparison.Ordinal);
+
+        /// <summary>
+        ///     専用Dataの外にあるグループか取得する。名前や場所で読み込まれている場合があるので、
+        ///     音量などの設定だけを変えられ、名前変更・種別変更・削除はできない。
+        /// </summary>
+        internal bool OutsideData => !Path.StartsWith(Data, StringComparison.Ordinal);
+
         public string Path;
         public string AssetId;
         public string DiskHash;
@@ -58,8 +77,10 @@ namespace Yamamoto.AudioTools.Editor
         /// </summary>
         internal AudioGroupDocument Save()
         {
-            ValidatePath(Path);
             string destination = TargetPath;
+            if (OutsideData && (New || DeletePending || destination != Path || Draft.Category != Baseline.Category))
+                throw new IOException("専用Data外のグループは、名前変更・種別変更・削除ができません。");
+            ValidatePath(Path);
             ValidatePath(destination);
             if (!string.IsNullOrEmpty(PendingName) && NameIssue(PendingName) != "")
                 throw new IOException(NameIssue(PendingName));
@@ -160,15 +181,15 @@ namespace Yamamoto.AudioTools.Editor
         }
 
         /// <summary>
-        ///     保存先が専用Data内にあり、リンクを経由しないことを確認する。
+        ///     保存先が調整の対象になる場所にあり、リンクを経由しないことを確認する。
         /// </summary>
         private static void ValidatePath(string path)
         {
             string full = FilePath.GetFullPath(path);
-            string root = FilePath.GetFullPath(Data).TrimEnd(FilePath.DirectorySeparatorChar) + FilePath.DirectorySeparatorChar;
-            if (!path.StartsWith(Data, StringComparison.Ordinal) || path.Split('/').Any(x => x == ".." || x == ".") ||
+            string root = FilePath.GetFullPath("Assets").TrimEnd(FilePath.DirectorySeparatorChar) + FilePath.DirectorySeparatorChar;
+            if (!IsManaged(path) || path.Split('/').Any(x => x == ".." || x == ".") ||
                 !full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || FilePath.GetExtension(full) != ".asset")
-                throw new IOException("専用Data外へは保存できません。");
+                throw new IOException("この場所へは保存できません。");
             for (DirectoryInfo dir = new FileInfo(full).Directory; dir != null; dir = dir.Parent)
             {
                 if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("リンクされた保存先は使用できません。");

@@ -41,6 +41,9 @@ namespace Yamamoto.Dialogue
         private DialogueLine _line;
         private Vector2 _tail;
         private float _motionTime;
+        private Transform _clear; // 隠さない相手。会話ではnull
+        private float _clearRadius;
+        private int _spot; // 今、どの場所に出しているか
 
         private void Awake() => Setup();
 
@@ -58,6 +61,7 @@ namespace Yamamoto.Dialogue
             Setup();
             _line = line;
             _motionTime = 0f;
+            _spot = -1;
             var speaker = line.speaker;
             _panel.gameObject.SetActive(true);
             _text.text = line.text;
@@ -138,14 +142,18 @@ namespace Yamamoto.Dialogue
             var view = _camera != null ? _camera : Camera.main;
             if (anchor == null || anchor.target == null || view == null) return;
 
-            Vector2 screen = view.WorldToScreenPoint(anchor.target.TransformPoint(anchor.offset));
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, screen, null, out Vector2 point);
+            Vector2 point = ToCanvas(view, anchor.target.TransformPoint(anchor.offset));
             Rect area = _root.rect;
             area.xMin += _sideMargin;
             area.xMax -= _sideMargin;
             area.yMin += _bottomMargin;
             area.yMax -= _topMargin;
             Vector2 size = _panel.sizeDelta;
+            if (_clear != null)
+            {
+                FollowClear(view, anchor.target.position, point, area, size);
+                return;
+            }
 
             // しっぽは絵の左寄り。向きを変えるときは絵だけを左右反転する。文字は反転しない。
             bool fitsRight = point.x - _tail.x + size.x <= area.xMax;
@@ -163,6 +171,75 @@ namespace Yamamoto.Dialogue
             corner.y = Mathf.Clamp(corner.y, area.yMin, Mathf.Max(area.yMin, area.yMax - size.y));
             _panel.anchoredPosition = corner + Motion();
         }
+
+        private Vector2 ToCanvas(Camera view, Vector3 world)
+        {
+            if (_canvas.renderMode == RenderMode.ScreenSpaceCamera)
+            {
+                // このCanvasはカメラより遅れて動くので、画面の中の割合から求める。
+                Vector2 rate = view.WorldToViewportPoint(world);
+                return _root.rect.min + Vector2.Scale(rate, _root.rect.size);
+            }
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, view.WorldToScreenPoint(world), null, out Vector2 point);
+            return point;
+        }
+
+        // ---- 操作中の短い台詞 ----
+
+        private const int SpotCount = 6;
+        private const float SpeakerRadius = 0.6f; // 話者の体の大きさ（ユニット）
+
+        /// <summary>話者とこの相手に重ならない場所を選んで出す。操作中の短い台詞で使う。</summary>
+        public void KeepClear(Transform target, float radius)
+        {
+            _clear = target;
+            _clearRadius = radius;
+        }
+
+        private void FollowClear(Camera view, Vector3 speaker, Vector2 point, Rect area, Vector2 size)
+        {
+            Rect other = Around(view, _clear.position, _clearRadius), self = Around(view, speaker, SpeakerRadius);
+            float Hidden(int spot)
+            {
+                Rect panel = SpotRect(spot, point, other, area, size);
+                return Overlap(panel, other) + Overlap(panel, self);
+            }
+            // 今の場所で何も隠さないなら動かさない。隠すときだけ、一番隠さない場所へ移る。
+            float least = _spot < 0 ? float.PositiveInfinity : Hidden(_spot);
+            for (int i = 0; i < SpotCount && least > 0f; i++)
+            {
+                float hidden = Hidden(i);
+                if (hidden >= least) continue;
+                least = hidden;
+                _spot = i;
+            }
+            _image.rectTransform.localScale = new Vector3(IsLeft(_spot) ? -1f : 1f, 1f, 1f);
+            _panel.anchoredPosition = SpotRect(_spot, point, other, area, size).position + Motion();
+        }
+
+        private static bool IsLeft(int spot) => spot % 2 == 1;
+
+        // 0と1は頭上、2と3は話者の横、4と5は相手より上。偶数は右、奇数は左へ広げる。
+        private Rect SpotRect(int spot, Vector2 point, Rect other, Rect area, Vector2 size)
+        {
+            Vector2 corner = point - new Vector2(IsLeft(spot) ? size.x - _tail.x : _tail.x, _tail.y);
+            if (spot == 2 || spot == 3)
+                corner = new Vector2(IsLeft(spot) ? point.x - _besideGap - size.x : point.x + _besideGap, point.y - size.y * 0.5f);
+            else if (spot >= 4) corner.y = Mathf.Max(corner.y, other.yMax);
+            corner.x = Mathf.Clamp(corner.x, area.xMin, Mathf.Max(area.xMin, area.xMax - size.x));
+            corner.y = Mathf.Clamp(corner.y, area.yMin, Mathf.Max(area.yMin, area.yMax - size.y));
+            return new Rect(corner, size);
+        }
+
+        private Rect Around(Camera view, Vector3 world, float radius)
+        {
+            float half = radius * _root.rect.height * 0.5f / view.orthographicSize;
+            return new Rect(ToCanvas(view, world) - Vector2.one * half, Vector2.one * (half * 2f));
+        }
+
+        private static float Overlap(Rect a, Rect b) =>
+            Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) *
+            Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
         private Vector2 Motion()
         {

@@ -4,7 +4,7 @@ using Yamamoto.AudioTools;
 namespace Yamamoto.Trial
 {
     /// <summary>
-    /// 奉納の合図。カンテラが短く光り、奉納の音とともに金色の魂が天へ昇る。
+    /// 奉納の合図。カンテラが短く光り、奉納の音とともに水色の魂が天へ昇る。
     /// 第7、第8で同じものを使う。操作やカメラは止めないので、止めるかどうかは呼び出した側が決める。
     /// ゲームの時間で動くので、ポーズ中は止まる。
     /// </summary>
@@ -14,7 +14,7 @@ namespace Yamamoto.Trial
         [SerializeField] private PedestalLantern _glow;
         [SerializeField, Tooltip("画面の上を「天」とする")] private Camera _camera;
         [SerializeField, Tooltip("昇る魂の絵。1枚につき1つ。このオブジェクトの子に置く")] private SpriteRenderer[] _souls;
-        [SerializeField] private Color _color = new Color(1f, 0.84f, 0.38f);
+        [SerializeField] private Color _color = new Color(0.45f, 0.92f, 1f);
         [SerializeField] private GroupAudioPlayer _audio;
         [SerializeField] private AudioGroup _offerSe;
         [SerializeField, Min(0.01f), Tooltip("魂の大きさ（ユニット）")] private float _size = 0.2f;

@@ -27,6 +27,7 @@ namespace Yamamoto.Player
         private Mesh _backMesh, _waterMesh;
         private float _from, _target, _level, _time;
         private bool _shown, _full;
+        private float _appear; // 現れ具合。輪や矢印と一緒に0から現れ、一緒に消える
 
         /// <summary>今見えている水の高さ。0で空、1で満タン。</summary>
         public float Level => _level;
@@ -53,6 +54,7 @@ namespace Yamamoto.Player
                 _shown = true;
                 _from = _target = _level = next;
                 _time = MoveSeconds;
+                Draw(); // 作られたフレームはLateUpdateが呼ばれないので、輪より1フレーム遅れないように描く
             }
             else if (!Mathf.Approximately(next, _target))
             {
@@ -65,6 +67,7 @@ namespace Yamamoto.Player
         public void Hide()
         {
             _shown = false;
+            if (_appear > 0f) SetAppear(0f);
             _back.enabled = _water.enabled = false;
         }
 
@@ -73,6 +76,11 @@ namespace Yamamoto.Player
             if (!_shown || !_lamp) return;
             // 神の目で遅くなっている間も同じ速さで動かし、ポーズ中は止める。
             if (Time.timeScale > 0f) _time += Time.unscaledDeltaTime;
+            Draw();
+        }
+
+        private void Draw()
+        {
             _level = Mathf.Lerp(_from, _target, _time / MoveSeconds);
 
             // 輪と同じように、拡大しても画面上の大きさを変えない。
@@ -80,9 +88,26 @@ namespace Yamamoto.Player
             transform.position = _lamp.transform.position;
             transform.localScale = Vector3.one * ((_ring.Indicator.auraRadius - RingGap) * pixel);
 
-            Fill(_waterMesh, _level, _full ? Gold : Water);
-            _back.enabled = true;
-            _water.enabled = _level > 0f;
+            // 灯のまわりの表示が出ている間は、輪が現れる分だけ濃くする。進路の待ち時間に輪が消えても、薄くはしない。
+            // 演出などで表示ごと消えるときは、輪と一緒に消える。
+            float ring = _ring.RingVisibility;
+            float next = _ring.LampShown ? Mathf.Max(_appear, ring) : Mathf.Min(_appear, ring);
+            if (next != _appear) SetAppear(next);
+            Fill(_waterMesh, _level, Faded(_full ? Gold : Water));
+            _back.enabled = _appear > 0f;
+            _water.enabled = _appear > 0f && _level > 0f;
+        }
+
+        private void SetAppear(float amount)
+        {
+            _appear = amount;
+            Fill(_backMesh, 1f, Faded(Back));
+        }
+
+        private Color Faded(Color color)
+        {
+            color.a *= _appear;
+            return color;
         }
 
         // ---- 組み立て ----
@@ -98,7 +123,6 @@ namespace Yamamoto.Player
             _water = Part("Water", out _waterMesh);
             // 並び順は同じなので、灰色の円を少し奥に置いて水を手前に見せる。
             _back.transform.localPosition = Vector3.forward * 0.01f;
-            Fill(_backMesh, 1f, Back);
             Hide();
         }
 

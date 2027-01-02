@@ -185,7 +185,7 @@ namespace Yamamoto.Trial
                     Notify(TrialNoticeKind.CountdownStopped, Contract.Need - Contract.Have);
                     break;
                 case TrialContract.Change.Finished:
-                    _souls.TryPayContract(Contract.Need, _balance.carry);
+                    _souls.TryPayContract(Contract.Need, _balance.Current.carry);
                     Contract.Paid = true;
                     Notify(TrialNoticeKind.ContractPaid, _souls.CurrentSoul);
                     Clear();

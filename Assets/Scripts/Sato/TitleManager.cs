@@ -88,6 +88,9 @@ public class TitleManager : MonoBehaviour
             ShowDifficulty();
         });
         Home(play);
+        // Web版は起動時に1回だけ、クリックを待つ画面を重ねる。
+        if (WebStartScreen.IsNeeded)
+            WebStartScreen.Show(lantern, play.GetComponentInChildren<TMP_Text>().font, menu);
     }
 
     private void Update()

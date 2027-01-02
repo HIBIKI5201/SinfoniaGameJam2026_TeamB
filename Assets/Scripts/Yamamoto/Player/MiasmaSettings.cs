@@ -21,6 +21,12 @@ namespace Yamamoto.Player
         public Color mist = new Color(0.075f, 0.025f, 0.16f);
         [Range(0, 1)] public float darkness = 0.35f;
         [Min(0)] public float flow = 0.24f;
+        [Header("幽霊が憑依している間の瘴気（安全範囲の外の全体）")]
+        [ColorUsage(false)] public Color ghostMist = new Color(0.27f, 0.08f, 0.46f);
+        [Range(0, 1), Tooltip("安全範囲のすぐ外の濃さ")] public float ghostInner = 0.5f;
+        [Range(0, 1), Tooltip("画面の端の濃さ")] public float ghostOuter = 0.88f;
+        [Range(0, 1), Tooltip("神の目での濃さの倍率。地形と敵が見えるように薄くする")] public float ghostEyeRate = 0.55f;
+        [Min(0), Tooltip("瘴気が動く速さ")] public float ghostSpeed = 0.6f;
         [Header("境界線（1080p基準）")]
         public Color edge = new Color(1f, 0.88f, 0.58f);
         [Min(0)] public float thickness = 2;

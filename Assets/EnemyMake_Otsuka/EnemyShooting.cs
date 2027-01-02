@@ -1,4 +1,5 @@
 using UnityEngine;
+using Yamamoto.EnemySpawn;
 using Yamamoto.Player;
 
 [DisallowMultipleComponent]
@@ -26,7 +27,7 @@ public class EnemyShooting : MonoBehaviour
     }
 
     public event System.Action Fired;
-    private LineRenderer _line;
+    private EnemyAimLine _aimLine;
     private GameManager _game;
     private EnemyData _enemyData;
     private EnemyMovement _enemyMovement;
@@ -39,9 +40,11 @@ public class EnemyShooting : MonoBehaviour
 
     public void Configure(EnemyBullet prefab, Transform player, GameManager game, EnemyShooting settings)
     {
-        _line = GetComponent<LineRenderer>();
-        _line.positionCount = 2;
-        _line.useWorldSpace = true;
+        // 線は EnemyAimLine が描く。LineRenderer は素材を借りるだけで、表示しない。
+        var line = GetComponent<LineRenderer>();
+        line.enabled = false;
+        if (!TryGetComponent(out _aimLine)) _aimLine = gameObject.AddComponent<EnemyAimLine>();
+        _aimLine.Prepare(line.sharedMaterial);
         ReleasePool();
         bulletPrefab = prefab;
         _shotPosition = player;
@@ -123,27 +126,18 @@ public class EnemyShooting : MonoBehaviour
     public bool IsWarning()
     {
         // 射撃できないときや画面外のときは予兆を出さない
-        if(!CanShoot ||!_isShot)
+        // _shotIntervalと_shotTimerから発射までの残り時間を考える
+        float warningStart = _shotInterval * 0.75f;
+        Vector2 direction = _shotPosition ? (Vector2)(_shotPosition.position - _startPosition) : Vector2.zero;
+        if (!CanShoot || !_isShot || _shotTimer < warningStart || direction.sqrMagnitude < 0.000001f)
         {
-            _line.enabled = false;
+            if (_aimLine) _aimLine.Hide();
             return false;
         }
-        else
-        {
-            // _shotIntervalと_shotTimerから発射までの残り時間を考える
-            if (_shotTimer >= _shotInterval * 0.75f)
-            {
-                _line.enabled = true;
-                _line.SetPosition(0, _startPosition);
-                _line.SetPosition(1, _shotPosition.position);
-                // 予兆を出す時間に入っているかをboolで返す
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
+        _aimLine.Show(_startPosition, direction.normalized, bulletPrefab.HitSize, _bulletSpeed * _bulletLifetime,
+            Mathf.InverseLerp(warningStart, _shotInterval, _shotTimer));
+        // 予兆を出す時間に入っているかをboolで返す
+        return true;
     }
 
 
@@ -168,6 +162,7 @@ public class EnemyShooting : MonoBehaviour
     {
         _isShot = false;
         _shotTimer = 0f;
+        if (_aimLine) _aimLine.Hide(); // 狙いの線を残さない
         if (_bullet == null) return;
         foreach (var shot in _bullet)
             if (shot) shot.Recycle();

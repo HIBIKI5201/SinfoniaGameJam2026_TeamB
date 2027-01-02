@@ -13,6 +13,21 @@ public class ScoreManager : MonoBehaviour
     private float _multiplier = 1f;
     private int _earned;
     public int Earned => _earned;
+    public float Multiplier => _multiplier;
+    private int _bonus; // ボス戦の得点。難易度の倍率はもう掛かっている
+
+    /// <summary>魂の回収を得点に数えるか。ボス戦の間はfalseにして、所持ソウルだけを増やす。</summary>
+    internal bool CountsSouls { get; set; } = true;
+
+    /// <summary>魂とは別の得点を足す。</summary>
+    internal void AddBonus(int amount)
+    {
+        _bonus += Mathf.Max(0, amount);
+        UpdateTotal();
+    }
+
+    private void UpdateTotal() =>
+        _totalScore = Mathf.Clamp(Mathf.FloorToInt(_earned * _multiplier) + _bonus, 0, MaxScore);
 
     public void Configure(float multiplier)
     {
@@ -44,9 +59,10 @@ public class ScoreManager : MonoBehaviour
     /// <param name="amount"></param>
     private void AddScore(int amount)
     {
+        if (!CountsSouls) return;
         // 端数は個々の魂でなく合計に対して処理する。
         _earned += amount;
-        _totalScore = Mathf.Clamp(Mathf.FloorToInt(_earned * _multiplier), 0, MaxScore);
+        UpdateTotal();
     }
     /// <summary>
     /// スコアを0に初期化
@@ -54,6 +70,8 @@ public class ScoreManager : MonoBehaviour
     public void Initialize()
     {
         _earned = 0;
+        _bonus = 0;
+        CountsSouls = true;
         _totalScore = 0;
     }
 

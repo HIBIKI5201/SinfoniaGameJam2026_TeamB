@@ -70,9 +70,15 @@ public class EnemyBullet : MonoBehaviour
         if (!Sweep()) Hit(other);
     }
 
+    /// <summary>弾の当たり判定の大きさ。まだ出していない Prefab でも使える。</summary>
+    public Vector2 HitSize => Vector2.Scale(GetComponent<BoxCollider2D>().size, transform.lossyScale);
+
+    /// <summary>弾が当たって消える地形か。</summary>
+    public static bool IsWall(Collider2D other) => PlayerMovement.IsTerrain(other) || other.CompareTag("Stage");
+
     private bool Hit(Collider2D other)
     {
-        if (PlayerMovement.IsTerrain(other) || other.CompareTag("Stage"))
+        if (IsWall(other))
         {
             Recycle();
             return true;

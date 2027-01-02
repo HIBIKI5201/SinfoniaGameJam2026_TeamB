@@ -139,6 +139,12 @@ namespace Yamamoto.Integration
             if (!_playing) return;
             // 最終契約でも先にライフ回復が通知されるため、通常曲への復帰は精算完了後に判定。
             if (!active) return;
+            // ボス戦では発動の音だけを鳴らし、ボスの曲を続ける。
+            if (_game.InBossBattle)
+            {
+                RestartCue(_settings.Boost);
+                return;
+            }
             if (_settings.Ruins && _settings.Ruins.FixedClip && _player.CurrentMusic == _settings.Ruins.FixedClip)
                 _player.RememberBgmPosition();
             RestartCue(_settings.Boost);

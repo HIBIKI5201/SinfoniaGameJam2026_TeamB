@@ -98,6 +98,7 @@ namespace Yamamoto.Integration
             if (!fog) return;
             // 最初の四角形は静かな周辺減光と足元の影。
             Quad(mesh, Vector2.zero, 960, 540, new Color(color.r, color.g, color.b, 1), -2);
+            Rect clear = FindClearArea();
             int n = fog.GetParticles(particles);
             for (int i = 0; i < n; i++)
             {
@@ -107,8 +108,46 @@ namespace Yamamoto.Integration
                 tint.a *= Mathf.Sin(age * Mathf.PI);
                 Vector2 at = p.position;
                 at.y += 32 * Mathf.Sin(age * 7 + p.startSize);
-                Quad(mesh, at, p.startSize * 0.5f, p.startSize * 0.21f, tint, 0);
+                Puff(mesh, at, p.startSize * 0.5f, p.startSize * 0.21f, tint, clear);
             }
+        }
+
+        // シェーダーは画面の中央の煙を完全に透明にする。見えない所を塗る手間を省くため、その範囲を求める。
+        // 数字は TitleMist.shader の side・top・bottom と同じ。端の1ピクセルは念のため残す。
+        private Rect FindClearArea()
+        {
+            Vector2 from = transform.InverseTransformPoint(new Vector2(Screen.width * 0.15f + 1f, Screen.height * 0.17f + 1f));
+            Vector2 to = transform.InverseTransformPoint(new Vector2(Screen.width * 0.85f - 1f, Screen.height * 0.82f - 1f));
+            return Rect.MinMaxRect(from.x, from.y, to.x, to.y);
+        }
+
+        // 1つの煙を、透明になる範囲をよけて下・上・左・右の最大4枚に分ける。重ならないので濃さは変わらない。
+        private static void Puff(VertexHelper mesh, Vector2 at, float x, float y, Color32 tint, Rect clear)
+        {
+            var all = Rect.MinMaxRect(at.x - x, at.y - y, at.x + x, at.y + y);
+            if (!all.Overlaps(clear))
+            {
+                Quad(mesh, at, x, y, tint, 0);
+                return;
+            }
+            float bottom = Mathf.Max(all.yMin, clear.yMin), top = Mathf.Min(all.yMax, clear.yMax);
+            Piece(mesh, all, Rect.MinMaxRect(all.xMin, all.yMin, all.xMax, bottom), tint);
+            Piece(mesh, all, Rect.MinMaxRect(all.xMin, top, all.xMax, all.yMax), tint);
+            Piece(mesh, all, Rect.MinMaxRect(all.xMin, bottom, clear.xMin, top), tint);
+            Piece(mesh, all, Rect.MinMaxRect(clear.xMax, bottom, all.xMax, top), tint);
+        }
+
+        // 煙 all のうち part の部分だけを、絵の同じ場所で描く。
+        private static void Piece(VertexHelper mesh, Rect all, Rect part, Color32 tint)
+        {
+            if (part.width <= 0f || part.height <= 0f) return;
+            int i = mesh.currentVertCount;
+            mesh.AddVert(new Vector2(part.xMin, part.yMin), tint, Rect.PointToNormalized(all, new Vector2(part.xMin, part.yMin)));
+            mesh.AddVert(new Vector2(part.xMin, part.yMax), tint, Rect.PointToNormalized(all, new Vector2(part.xMin, part.yMax)));
+            mesh.AddVert(new Vector2(part.xMax, part.yMax), tint, Rect.PointToNormalized(all, new Vector2(part.xMax, part.yMax)));
+            mesh.AddVert(new Vector2(part.xMax, part.yMin), tint, Rect.PointToNormalized(all, new Vector2(part.xMax, part.yMin)));
+            mesh.AddTriangle(i, i + 1, i + 2);
+            mesh.AddTriangle(i, i + 2, i + 3);
         }
 
         private static void Quad(VertexHelper mesh, Vector2 at, float x, float y, Color32 tint, float u)

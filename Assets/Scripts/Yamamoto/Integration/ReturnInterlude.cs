@@ -31,19 +31,23 @@ namespace Yamamoto.Integration
         private bool _finished;
 
         /// <summary>演出を始め、終わりにnextSceneを読み込む。</summary>
-        public static void Play(string nextScene)
+        /// <param name="alreadyBlack">画面がもう暗いとき。声は出さず、読み込んで明るくするだけにする。</param>
+        public static void Play(string nextScene, bool alreadyBlack = false)
         {
             var interlude = Instantiate(Resources.Load<ReturnInterlude>("ReturnInterlude"));
             DontDestroyOnLoad(interlude.gameObject);
-            interlude.StartCoroutine(interlude.Run(nextScene));
+            interlude.StartCoroutine(interlude.Run(nextScene, alreadyBlack));
         }
 
-        private IEnumerator Run(string nextScene)
+        private IEnumerator Run(string nextScene, bool alreadyBlack)
         {
-            var voice = StartCoroutine(ShowVoice());
-            while (!_finished && !DialogueInput.SkipPressed()) yield return null;
+            if (!alreadyBlack)
+            {
+                var voice = StartCoroutine(ShowVoice());
+                while (!_finished && !DialogueInput.SkipPressed()) yield return null;
+                StopCoroutine(voice);
+            }
             // 飛ばしたときは、途中の灯と文字を残さず真っ暗にする。
-            StopCoroutine(voice);
             SetAlpha(_black, 1f);
             SetAlpha(_lantern, 0f);
             _text.alpha = 0f;

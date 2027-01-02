@@ -6,26 +6,32 @@ using Yamamoto.AudioTools;
 namespace Yamamoto.Integration
 {
     /// <summary>
-    /// 連続撃破の表示。敵を倒した場所に「2Combo!」と一時的に出し、5の倍数では音も鳴らす。
+    /// 連続撃破の表示と音。敵を倒した場所に「2Combo!」と一時的に出し、2連続からは撃破のたびに音も鳴らす。
     /// 撃破の通知を受け取って見せるだけで、コンボの判定と倍率の計算は ComboManager が行う。
     /// </summary>
     public sealed class ComboHud : MonoBehaviour
     {
-        private const int MilestoneStep = 5; // この倍数で音を足す
-        private const int RaiseSemitones = 2, MaxSemitones = 12; // 節目ごとに上げる半音の数と、その上限
+        private const int FirstSoundCount = 2; // この連続数から音を鳴らす
+        // 2連続、3連続…10連続で、元の高さから上げる半音の数。11連続からは最後の高さのまま鳴らす。
+        private static readonly int[] Semitones = { 0, 2, 4, 6, 7, 8, 9, 10, 12 };
 
         private readonly List<ComboPopup> _popups = new List<ComboPopup>();
         private ComboManager _combo;
         private TMP_FontAsset _font;
         private Material _outline, _glow;
-        private AudioGroup _milestoneSe;
+        private AudioGroup _comboSe;
         private GroupAudioPlayer _audio;
 
         public void Bind(ComboManager source)
         {
             _combo = source;
-            if (_font) return;
+            // 音は書体と関係なく用意する。書体が見つからなくても音は鳴る。
+            if (!_comboSe) _comboSe = Resources.Load<AudioGroup>("ComboMilestone");
+            if (!_font) FindFont();
+        }
 
+        private void FindFont()
+        {
             // 書体は、HUDにもとからある「Soul Text」に合わせる。
             foreach (var root in gameObject.scene.GetRootGameObjects())
             {
@@ -37,7 +43,6 @@ namespace Yamamoto.Integration
             if (!_font) return;
             _outline = ComboPopup.OutlineMaterial(_font);
             _glow = ComboPopup.GlowMaterial(_font);
-            _milestoneSe = Resources.Load<AudioGroup>("ComboMilestone");
         }
 
         private void OnEnable() => EnemyData.Died += OnEnemyDied;
@@ -61,18 +66,19 @@ namespace Yamamoto.Integration
         {
             if (!_combo || enemy.Combo != _combo) return; // コンボを数えない練習の敵など
             int count = _combo.ComboCount;
-            if (count < Mathf.Max(2, _combo.HudThreshold)) return;
-
-            if (count % MilestoneStep == 0) PlayMilestone(count / MilestoneStep);
-            if (_font && Camera.main) ShowPopup(enemy.transform.position, count);
+            if (count >= FirstSoundCount) PlayComboSe(count);
+            if (count >= Mathf.Max(2, _combo.HudThreshold) && _font && Camera.main)
+                ShowPopup(enemy.transform.position, count);
         }
 
-        // 5で元の高さ、10、15…と進むほど高くなる。回数から決めるので、コンボが切れれば次は元の高さに戻る。
-        private void PlayMilestone(int number)
+        // 高さは連続数だけで決めるので、コンボが切れれば次は元の高さに戻る。
+        private void PlayComboSe(int count)
         {
-            int semitones = Mathf.Min((number - 1) * RaiseSemitones, MaxSemitones);
+            // ポーズ中と、本編のプレイ中でないときは鳴らさない。敵の音（EnemyAudio）と同じ条件。
+            if (Time.timeScale <= 0f || !GameAudioController.AllowsEnemySe) return;
+            int step = Mathf.Min(count - FirstSoundCount, Semitones.Length - 1);
             if (!_audio) _audio = FindFirstObjectByType<GroupAudioPlayer>();
-            if (_audio) _audio.PlaySeWithPitch(_milestoneSe, Mathf.Pow(2f, semitones / 12f));
+            if (_audio) _audio.PlaySeWithPitch(_comboSe, Mathf.Pow(2f, Semitones[step] / 12f));
         }
 
         private void ShowPopup(Vector3 point, int count)

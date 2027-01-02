@@ -46,6 +46,7 @@ namespace Yamamoto.Trial
         private bool _resumeRequested, _pauseRequested, _helpRequested;
         private bool _directHelp; // 左上のボタンから操作説明だけを開いているか
         private float _previousSpeed;
+        private readonly WebPage _page = new WebPage();
 
         private void Start()
         {
@@ -68,6 +69,7 @@ namespace Yamamoto.Trial
             bool escape = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
             bool pause = _pauseRequested, help = _helpRequested, resume = _resumeRequested;
             _pauseRequested = _helpRequested = _resumeRequested = false;
+            if (_page.NeedsPause()) pause = true;
             if (!IsOpen)
             {
                 if (!CanOpen) return;
@@ -78,6 +80,20 @@ namespace Yamamoto.Trial
             else if (_options.IsOpen) _options.Close();
             else if (_helpPanel.activeSelf) CloseHelp();
             else Close();
+        }
+
+        // Web版だけ：別のタブや画面へ移ったら、その場で止める。戻っても自動では再開しない。
+        // 次のフレームを待つと、離したことになった右ボタンで神の目が確定するので、ここで処理する。
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && WebPage.IsWeb) PauseForFocusLoss();
+        }
+
+        internal void PauseForFocusLoss()
+        {
+            _eye.DiscardReservation();
+            // すでに開いている画面はそのまま残す。
+            if (CanOpen && !IsOpen) Open(false);
         }
 
         private void Open(bool helpOnly)
