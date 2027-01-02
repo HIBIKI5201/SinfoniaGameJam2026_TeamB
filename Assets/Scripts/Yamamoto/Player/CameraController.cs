@@ -16,6 +16,8 @@ namespace Yamamoto.Player
         /// <summary>ズームの補間中のみtrue。</summary>
         public bool IsZooming => _elapsed < _duration;
         public float Zoom => _zoom;
+        /// <summary>神の目を最後まで開いたときの、表示の高さの半分（ユニット）。</summary>
+        public float EyeOrthographicSize => _normalSize * (_eye != null && _eye.Settings != null ? _eye.Settings.zoomFactor : 3f);
         public const float GameAspect = 16f / 9f;
         public Rect GamePixels { get; private set; }
         /// <summary>回転を無効化した場合も含む表示の方向基準。</summary>

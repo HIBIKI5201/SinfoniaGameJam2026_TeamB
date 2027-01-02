@@ -131,6 +131,31 @@ namespace Yamamoto.Integration
                 if (chest) chest.GetComponent<Collider2D>().enabled = playing;
         }
 
+        /// <summary>最後の契約の後。敵と幽霊を止め、カラスの弾を消す。</summary>
+        public void Halt()
+        {
+            SetPlaying(false);
+            _spawner?.Halt();
+            foreach (var entry in _entries)
+                if (entry.enemy && entry.enemy.TryGetComponent<EnemyShooting>(out var shooting)) shooting.enabled = false;
+        }
+
+        /// <summary>憑依中の幽霊を弾き消す。</summary>
+        public void ExpelGhosts() => _ghosts.Expel();
+
+        /// <summary>残った敵、幽霊、宝箱をすべて報酬なしで消す。</summary>
+        public void Clear()
+        {
+            _spawner?.Clear();
+            _ghosts.Clear();
+            foreach (var entry in _entries)
+                if (entry.enemy) entry.enemy.gameObject.SetActive(false);
+            _entries.Clear();
+            foreach (var chest in _chests)
+                if (chest) chest.gameObject.SetActive(false);
+            _chests.Clear();
+        }
+
         public void Respawn(Transform player, Camera camera)
         {
             _spawner?.Respawn(player, camera);

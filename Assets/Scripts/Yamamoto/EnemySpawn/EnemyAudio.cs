@@ -86,15 +86,33 @@ namespace Yamamoto.EnemySpawn
 
         private static bool CanPlay => Time.timeScale > 0f && GameAudioController.AllowsEnemySe;
 
-        internal static void Play(AudioGroup group)
+        internal static void Play(AudioGroup group) => Request(group, false);
+
+        /// <summary>長い音を鳴らし始める。止めるときは EndLoop を呼ぶ。鳴らせたらtrue。</summary>
+        internal static bool StartLoop(AudioGroup group) => Request(group, true);
+
+        /// <summary>StartLoop の音を、fade 秒で小さくして止める。</summary>
+        internal static void EndLoop(AudioGroup group, float fade)
         {
-            if (!group || !CanPlay || !FindPlayer()) return;
+            if (_player) _player.StopLoopSe(group, fade);
+        }
+
+        /// <summary>この音を、鳴り方に関係なくすぐに止める。</summary>
+        internal static void Stop(AudioGroup group)
+        {
+            if (_player) _player.StopSe(group);
+        }
+
+        private static bool Request(AudioGroup group, bool loop)
+        {
+            if (!group || !CanPlay || !FindPlayer()) return false;
             // 音の抽選で、弾の拡散やマップ生成の乱数を進めない。
             var gameplay = Random.state;
             Random.state = _random;
-            _player.PlaySe(group);
+            bool played = loop ? _player.PlayLoopSe(group) : _player.PlaySe(group);
             _random = Random.state;
             Random.state = gameplay;
+            return played;
         }
 
         private void KeepLoop()

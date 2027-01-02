@@ -17,6 +17,7 @@ namespace Yamamoto.Integration
         [SerializeField, Tooltip("クリアのときだけ見せる金色の粒子")] private GameObject _sparks;
         [SerializeField] private RectTransform _board;
         [SerializeField] private Button _retry, _title;
+        [SerializeField, Tooltip("ボスと戦ったときだけ、羊皮紙の代わりに見せる")] private BossResultBoard _bossBoard;
 
         [Header("見出しの色")]
         [SerializeField] private Color _clearColor = new Color32(255, 222, 147, 255);
@@ -29,6 +30,7 @@ namespace Yamamoto.Integration
 
         public Button Retry => _retry;
         public Button Title => _title;
+        public BossResultBoard BossBoard => _bossBoard;
 
         public void Show()
         {
@@ -50,11 +52,20 @@ namespace Yamamoto.Integration
             _bestRow.SetActive(best);
             float height = best ? _bestHeight : ranked ? _rankHeight : _plainHeight;
             _board.sizeDelta = new Vector2(_board.sizeDelta.x, height);
+
+            bool boss = ResultData.Boss != null;
+            _board.gameObject.SetActive(!boss);
+            _bossBoard.gameObject.SetActive(boss);
+            if (boss) _bossBoard.Show();
         }
 
         // 1行目は結果、2行目は次に向けた一言。
         private static string Message()
         {
+            if (ResultData.Boss != null)
+                return ResultData.Boss.IsSlain
+                    ? TwoLines("救済完了", "契約を果たし、囚われた魂を救いました")
+                    : TwoLines("契約完了", "契約を果たし、無事に帰還しました");
             if (ResultData.IsClear) return "すべての契約を果たしました";
             switch (ResultData.Reason)
             {

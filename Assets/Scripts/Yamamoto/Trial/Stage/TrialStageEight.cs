@@ -6,6 +6,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using Yamamoto.AudioTools;
 using Yamamoto.Dialogue;
+using Yamamoto.Integration;
 using Yamamoto.Player;
 
 namespace Yamamoto.Trial
@@ -71,6 +72,7 @@ namespace Yamamoto.Trial
         private bool _defeated; // この試練で一度でも敗北したか。やり直しても残す
         private bool _hinted;
         private TurnDangerMark _dangerMark;
+        private SisterVoice _voice; // ライフが残り1になったときの台詞
 
         protected override void ResetStage()
         {
@@ -130,6 +132,9 @@ namespace Yamamoto.Trial
             _mainHud.Show(true);
             if (_dangerMark == null) _dangerMark = _shooter.gameObject.AddComponent<TurnDangerMark>();
             _dangerMark.enabled = true;
+            if (_voice == null)
+                _voice = SisterVoice.Create(FindFirstObjectByType<GameManager>(), FindFirstObjectByType<LifeManager>(),
+                    _shooter, _lamp, _camera, _dialogue);
             // 操作、灯、60秒の計測を同じ瞬間に始める。
             _timer.StartTimer();
             _session.StartLamp();
@@ -151,10 +156,10 @@ namespace Yamamoto.Trial
             switch (notice.Kind)
             {
                 case TrialNoticeKind.VineCaught:
-                    _dialogue.Play(_vine);
+                    if (!_voice.IsTalking) _dialogue.Play(_vine); // ライフ残り1の台詞を優先する
                     break;
                 case TrialNoticeKind.Stalled:
-                    if (!_hinted && !_dialogue.IsPlaying) _hinted = _dialogue.Play(_stallHint);
+                    if (!_hinted && !_dialogue.IsPlaying && !_voice.IsTalking) _hinted = _dialogue.Play(_stallHint);
                     break;
                 case TrialNoticeKind.StageFailed:
                     StartCoroutine(ShowDefeat((DefeatReason)notice.Value));

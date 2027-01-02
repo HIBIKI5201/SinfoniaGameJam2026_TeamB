@@ -38,6 +38,8 @@ namespace Yamamoto.Player
         /// <summary>撃とうとしたのに魂が足りないとき。引数は必要な量。試練の補充だけが使う。</summary>
         internal event Action<int> SoulsShort;
         public event Action<EnemyData, float, bool, bool> Damaged;
+        /// <summary>弾が敵に当たったとき。当たった場所は弾の Position。最後の引数は、その一撃で倒したか。</summary>
+        internal event Action<SoulShot, EnemyData, bool> Struck;
 
         private readonly RosaryShooter _focus = new RosaryShooter();
         private readonly HolyBootsShooter _feet = new HolyBootsShooter();
@@ -303,7 +305,9 @@ namespace Yamamoto.Player
         internal void OnImpact(SoulShot shot, EnemyData enemy, float damage, bool killed, bool first = false)
         {
             _effects.Impact(shot.Position, enemy != null);
-            if (enemy != null) Damaged?.Invoke(enemy, damage, killed, first);
+            if (enemy == null) return;
+            Struck?.Invoke(shot, enemy, killed);
+            Damaged?.Invoke(enemy, damage, killed, first);
         }
 
         /// <summary>蔦につかまったとき、聖靴の連射だけを止める。</summary>

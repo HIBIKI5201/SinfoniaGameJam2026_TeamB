@@ -22,6 +22,8 @@ namespace Yamamoto.EnemySpawn
             public Vector2 foot;
             public EnemyMovement.GravityDirectionName gravity;
             public bool flip;
+            public bool asleep; // 遠くにいるので休んでいる
+            public float landing; // この時刻までは、着地のために起こしておく
         }
 
         private readonly List<Slot> _slots = new List<Slot>();
@@ -46,13 +48,13 @@ namespace Yamamoto.EnemySpawn
                 return;
             }
 
-            var entries = UsableEntries(settings);
+            var entries = UsableEntries(settings, balance.Current);
             var points = CollectPoints(map, start, settings.minSpacing, balance.safeRadius);
             if (entries.Count == 0 || points.Count == 0) return;
 
-            // ステージ全体の体数を種別に分け、「種別の並び」を作る。例: ミニ×5, 大人×3, カラス×2
+            // ステージ全体の体数を種別に分け、「種別の並び」を作る。例: 大人スケルトン×5, 子供スケルトン×3, カラス×2
             var weights = new List<float>();
-            foreach (var entry in entries) weights.Add(entry.weight);
+            foreach (var entry in entries) weights.Add(balance.Current.WeightOf(entry.kind));
             int[] counts = EnemyKindAllocation.Split(points.Count, weights);
 
             // 地点の順番を混ぜてから、種別の並びを前から当てる。これで配置だけがランダムになる。
@@ -82,6 +84,7 @@ namespace Yamamoto.EnemySpawn
                 }
             }
             SetPlaying(false);
+            _root.gameObject.AddComponent<EnemySleep>().Bind(this, settings);
         }
 
         /// <summary>種別ごとに出した数（デバッグ表示用）。</summary>
@@ -108,7 +111,28 @@ namespace Yamamoto.EnemySpawn
         {
             _playing = playing;
             foreach (var slot in _slots)
-                if (slot.enemy && !slot.enemy.IsDead) SetMoving(slot.enemy, playing);
+                if (slot.enemy && !slot.enemy.IsDead) SetMoving(slot.enemy, playing && !slot.asleep);
+        }
+
+        /// <summary>EnemySleep が毎フレーム呼ぶ。遠い敵を休ませ、近づいたら起こす。休んでいる数を返す。</summary>
+        internal int UpdateSleep(EnemySleep sleep)
+        {
+            int sleeping = 0;
+            if (!_playing) return sleeping;
+            foreach (var slot in _slots)
+            {
+                if (!slot.enemy || slot.enemy.IsDead || slot.kind == EnemyKind.Crow) continue; // カラスは休ませない
+                bool far = sleep.ShouldSleep(slot.enemy.transform.position, slot.asleep);
+                // 落ちている途中では休ませない。起きたときに空中から始まらないようにする。
+                if (far && !slot.asleep && (Time.time < slot.landing || !slot.enemy.GetComponent<EnemyMovement>()._isGround)) far = false;
+                if (far != slot.asleep)
+                {
+                    slot.asleep = far;
+                    SetMoving(slot.enemy, !far);
+                }
+                if (far) sleeping++;
+            }
+            return sleeping;
         }
 
         private static void SetMoving(EnemyData enemy, bool moving)
@@ -116,6 +140,15 @@ namespace Yamamoto.EnemySpawn
             enemy.GetComponent<EnemyMovement>().enabled = moving;
             foreach (var body in enemy.GetComponentsInChildren<Rigidbody2D>(true))
                 body.simulated = moving;
+        }
+
+        /// <summary>動きと射撃を止め、飛んでいる弾を消す。ボス戦の前に使う。</summary>
+        public void Halt()
+        {
+            SetPlaying(false);
+            foreach (var slot in _slots)
+                if (slot.enemy)
+                    foreach (var shooting in slot.enemy.GetComponentsInChildren<EnemyShooting>(true)) shooting.enabled = false;
         }
 
         /// <summary>契約時に呼ぶ。倒された敵だけを、元の地点に同じ種別で戻す。</summary>
@@ -132,6 +165,8 @@ namespace Yamamoto.EnemySpawn
                 if (_balance.respawn == RespawnRule.Offscreen &&
                     GeometryUtility.TestPlanesAABB(planes, new Bounds(slot.foot, Vector3.one))) continue;
 
+                slot.asleep = false;
+                slot.landing = Time.time + 1f;
                 Vector2 position = Prepare(enemy, slot);
                 // 倒されている間に停止・再開があっても、今の進行状態に合わせる。
                 SetMoving(enemy, _playing);
@@ -205,14 +240,14 @@ namespace Yamamoto.EnemySpawn
             body.angularVelocity = 0f;
         }
 
-        /// <summary>Prefab と重みが正しい行だけを返す。同じ種別が2行あれば最初の行を使う。</summary>
-        private static List<EnemySpawnSettings.Entry> UsableEntries(EnemySpawnSettings settings)
+        /// <summary>Prefab が正しく、この難易度で割合が 0 より大きい行だけを返す。同じ種別が2行あれば最初の行を使う。</summary>
+        private static List<EnemySpawnSettings.Entry> UsableEntries(EnemySpawnSettings settings, DifficultySettings difficulty)
         {
             var result = new List<EnemySpawnSettings.Entry>();
             var seen = new HashSet<EnemyKind>();
             foreach (var entry in settings.entries)
             {
-                if (entry == null || !EnemyKindAllocation.IsUsable(entry.weight)) continue;
+                if (entry == null || !EnemyKindAllocation.IsUsable(difficulty.WeightOf(entry.kind))) continue;
                 if (!entry.prefab)
                 {
                     Debug.LogWarning($"EnemySpawner: {entry.kind} の Prefab が未設定です。", settings);

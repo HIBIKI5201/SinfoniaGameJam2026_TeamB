@@ -25,7 +25,7 @@ namespace Yamamoto.Player
         private readonly ContactFilter2D _everything = new ContactFilter2D { useTriggers = true };
         private readonly ContactFilter2D _solid = new ContactFilter2D { useTriggers = false };
         private readonly Rect _map;
-        private readonly bool _hasMap;
+        private readonly bool _hasMap, _onlyInside;
 
         /// <summary>試練用。復帰先にしない場所。本編ではnull。</summary>
         internal System.Predicate<Vector2> Avoid { get; set; }
@@ -35,7 +35,8 @@ namespace Yamamoto.Player
         private Vector2 _half; // 角の丸みを含む体の半分の大きさ
 
         /// <summary>マップの生成後に作る。地形の一覧はここで一度だけ集める。</summary>
-        internal RecoverySpot(RecoverySettings settings, BoxCollider2D box, CanteraController lamp)
+        /// <param name="room">ボス部屋の範囲。渡すと、その外には戻さない。</param>
+        internal RecoverySpot(RecoverySettings settings, BoxCollider2D box, CanteraController lamp, Rect? room = null)
         {
             _settings = settings;
             _box = box;
@@ -45,7 +46,9 @@ namespace Yamamoto.Player
                 var map = surface.GetComponent<Tilemap>();
                 _tiles.Add((map, WorldRect(map)));
             }
-            _hasMap = TryGetMapRect(out _map);
+            _onlyInside = room.HasValue;
+            if (_onlyInside) _map = room.Value;
+            _hasMap = _onlyInside || TryGetMapRect(out _map);
         }
 
         /// <summary>復帰地点を1つ選ぶ。空きが全くないときだけfalse。</summary>
@@ -67,6 +70,7 @@ namespace Yamamoto.Player
             if (TryNearest(_floors, out point)) return true;
             onFloor = false;
             if (TryNearest(_airs, out point)) return true;
+            if (_onlyInside) return false;
             // カンテラがマップの外まで進んだ場合。足場扱いにはせず、空中に戻す。
             Collect(insideMap: false);
             return TryNearest(_airs, out point);

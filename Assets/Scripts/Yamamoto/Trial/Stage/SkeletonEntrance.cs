@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Yamamoto.Trial
 {
     /// <summary>
-    /// 第3試練の小型スケルトンを、画面の外で待たせてから順に歩いて入らせる。
+    /// 第3試練の子供スケルトンを、画面の外で待たせてから順に歩いて入らせる。
     /// 入った後は、灯が止まっている間に見えなくならないように、右端で引き返させる。
     /// </summary>
     public sealed class SkeletonEntrance : MonoBehaviour

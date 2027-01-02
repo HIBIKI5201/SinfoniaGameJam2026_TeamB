@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using Yamamoto.Boss;
 using Yamamoto.Integration;
 
 public class ResultUI : MonoBehaviour
@@ -24,6 +25,19 @@ public class ResultUI : MonoBehaviour
             if (other != transform) other.gameObject.SetActive(false);
         view = Instantiate(Resources.Load<ResultView>("ResultView"), transform.parent, false);
         group = view.GetComponent<CanvasGroup>();
+        ShowRescuedHall();
+    }
+
+    // ボスを救済したときだけ、演出の最後と同じ、誰もいない明るい堂を背景にする。
+    private void ShowRescuedHall()
+    {
+        if (ResultData.Boss == null || !ResultData.Boss.IsSlain) return;
+        var hall = RescueStill.Create(transform.parent);
+        if (hall == null) return;
+        // 元の背景より手前、文字より奥に置く。
+        hall.transform.SetAsLastSibling();
+        view.transform.SetAsLastSibling();
+        hall.ShowEmptyHall();
     }
 
     private IEnumerator Start()
@@ -41,10 +55,25 @@ public class ResultUI : MonoBehaviour
         group.blocksRaycasts = false;
         var interlude = FindFirstObjectByType<ReturnInterlude>();
         while (interlude != null) yield return null;
+        if (ResultData.Boss != null) yield return CountScore();
         yield return new WaitForSecondsRealtime(ResultData.IsClear ? ClearDelay : DefeatDelay);
         menu.enabled = true;
         group.blocksRaycasts = true;
         ready = true;
+    }
+
+    // 得点を順に足す。クリックか決定キーで、すぐに最後まで見せる。
+    private IEnumerator CountScore()
+    {
+        view.BossBoard.Play();
+        while (view.BossBoard.IsCounting)
+        {
+            yield return null;
+            var keys = Keyboard.current;
+            bool skip = Mouse.current?.leftButton.wasPressedThisFrame == true ||
+                (keys != null && (keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame));
+            if (skip) view.BossBoard.Finish();
+        }
     }
 
     private void Update()

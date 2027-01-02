@@ -1,5 +1,6 @@
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Callbacks;
 using UnityEngine;
 
@@ -8,7 +9,8 @@ namespace Yamamoto.Integration
     // 素材のある開発環境と共有環境で同じビルド先を使っても、古い書体を残さない。
     internal static class CanteraCredits
     {
-        private static readonly string[] Notices = { "ThirdPartyNotices.txt", "UnityNotices.txt" };
+        private static readonly string[] Notices =
+            { "ThirdPartyNotices.txt", "UnityNotices.txt", "MusyngKite_Notice.txt" };
 
         [PostProcessBuild]
         private static void Copy(BuildTarget target, string executable)
@@ -35,13 +37,11 @@ namespace Yamamoto.Integration
             CopyFont(fonts, output, "ipaexm.ttf", ipa);
             CopyFont(fonts, output, "UtsukushiFONT.otf", normal);
 
-            // ゲーム内のライセンス画面と同じ、ソフトウェアとUnity関連の著作権とライセンスの通知。
-            foreach (string name in Notices)
-            {
-                var notices = Path.Combine(Application.dataPath, "Resources", name);
-                if (File.Exists(notices)) File.Copy(notices, Path.Combine(folder, name), true);
-                else Debug.LogError("ライセンスの通知が見つかりません：" + notices);
-            }
+            // ゲーム内のライセンス画面と同じ、ソフトウェア・Unity関連・楽器音源の著作権とライセンスの通知。
+            foreach (string name in Notices) CopyNotice(name, folder, name);
+            // エンジン本体の通知は、このビルドの方式（MonoかIL2CPP）に合うものだけを入れる。
+            bool il2cpp = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) == ScriptingImplementation.IL2CPP;
+            CopyNotice("UnityPlayerNotices-Windows-" + (il2cpp ? "IL2CPP" : "Mono") + ".txt", folder, "UnityPlayerNotices.txt");
 
             var credits = Path.Combine(source, "Credits.txt");
             var dest = Path.Combine(folder, "Credits.txt");
@@ -57,6 +57,13 @@ namespace Yamamoto.Integration
             var guide = Path.Combine(fonts, "FontGuide.txt");
             File.WriteAllText(Path.Combine(output, "FontGuide.txt"), note +
                 (File.Exists(guide) ? File.ReadAllText(guide) : string.Empty));
+        }
+
+        private static void CopyNotice(string name, string folder, string outputName)
+        {
+            var notices = Path.Combine(Application.dataPath, "Resources", name);
+            if (File.Exists(notices)) File.Copy(notices, Path.Combine(folder, outputName), true);
+            else Debug.LogError("ライセンスの通知が見つかりません：" + notices);
         }
 
         private static void CopyFont(string source, string output, string name, bool include)

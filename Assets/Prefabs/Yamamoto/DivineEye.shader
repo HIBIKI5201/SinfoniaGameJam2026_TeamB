@@ -28,6 +28,8 @@ Shader "Yamamoto/DivineEye"
             float _Recovery;
             float4 _Hero, _Damage, _HeroGold;
             float4 _EdgeFog, _EdgeOpacity, _EdgeWave;
+            // 憑依中の瘴気：枠のすぐ外の濃さ、画面端の濃さ、端までの遠さ、流れ
+            float4 _GhostFog, _GhostMist;
 
             float Arrow(float2 q, float size)
             {
@@ -151,6 +153,40 @@ Shader "Yamamoto/DivineEye"
                 Over(result, _EdgeFog.rgb, alpha);
             }
 
+            float Noise(float2 p)
+            {
+                float2 cell = floor(p), f = p - cell;
+                f = f * f * (3 - 2*f);
+                float4 h = frac(sin(float4(0,1,57,58) + dot(cell, float2(1,57))) * 4375.85);
+                return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y);
+            }
+
+            // 枠の中心を0、枠の辺を1とした距離。画面の端までどの辺でも同じ割合で濃くなる。
+            float FrameRatio(float2 p, float2 halfSize)
+            {
+                float2 ratio = abs(p) / max(halfSize, 1);
+                return max(ratio.x, ratio.y);
+            }
+
+            // 判定の枠（回転中は開始時の枠も）の外だけを覆う。edge は _Area の境界線と同じ距離。
+            void GhostFog(inout half4 result, float2 p, float2 bounds, float edge)
+            {
+                if (_GhostFog.y <= 0 || edge <= 0) return;
+                float ratio = min(FrameRatio(p, bounds), FrameRatio(Turn(p, _Angles.xy), bounds));
+                float depth = saturate((ratio - 1) / _GhostFog.z);
+
+                // 大きなうねりで位置をずらした雲を重ね、煙のように流す。
+                float t = _GhostFog.w;
+                float2 q = p * .0062;
+                float swirl = Noise(q + float2(.7*t, -.4*t));
+                float cloud = .65 * Noise(1.9*q + 2.2*swirl + float2(-.5*t, .6*t)) +
+                              .35 * Noise(4.3*q - 1.7*swirl + float2(.8*t, .3*t));
+                float alpha = lerp(_GhostFog.x, _GhostFog.y, depth) * (.82 + .36*cloud);
+                // 外へ出たシスターが見えるよう、近くだけ薄くする。
+                alpha *= lerp(.55, 1, smoothstep(28, 106, length(p - _Hero.xy)));
+                Over(result, _GhostMist.rgb * lerp(.22, 1.5, cloud*cloud) * lerp(1, .55, depth), min(alpha, .96));
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 // 1080p換算の画面座標。現在・開始・完了の3矩形は中心を共有する。
@@ -161,6 +197,8 @@ Shader "Yamamoto/DivineEye"
                 float edge = min(previous, current);
                 half4 result = 0;
                 EdgeFog(result, i.uv, p);
+                // 被弾の赤い縁と危険の警告を隠さないよう、それより先に塗る。
+                GhostFog(result, p, bounds, edge);
                 // 瘴気の境界・進路表示をこの上から描く。警告タイマーは共有しない。
                 if (_Hero.w > 0 || _Damage.y > 0 || _Damage.w > 0)
                 {
@@ -179,7 +217,7 @@ Shader "Yamamoto/DivineEye"
                 }
                 if (_Area.z > 0)
                 {
-                    if (edge > 0)
+                    if (edge > 0 && _GhostFog.y <= 0)
                     {
                         float t = _Area.w;
                         float wave = sin(p.y*.020 + t + 1.6*sin(.009*p.x-t));

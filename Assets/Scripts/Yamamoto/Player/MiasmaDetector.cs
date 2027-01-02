@@ -24,6 +24,8 @@ namespace Yamamoto.Player
         /// <summary>そのときの無敵が、場外復帰で付いたものだったか。</summary>
         public bool RecoveryProtectedAtExit { get; private set; }
         internal CanteraController Lamp => _lamp;
+        /// <summary>場外と確定するまでの猶予の倍率。本編で難易度ごとに変える。</summary>
+        internal float GraceRate { get; set; } = 1f;
 
         private SafeAreaProvider _area;
         private BoxCollider2D _player;
@@ -88,7 +90,7 @@ namespace Yamamoto.Player
             if (IsInside || Frame.Turning) { ResetExit(); return; }
             RecordExit();
             _outside += Time.deltaTime;
-            if (_outside + 0.000001f < _settings.graceSeconds) return;
+            if (_outside + 0.000001f < _settings.graceSeconds * GraceRate) return;
             Notified = true;
             OutOfBoundsRequested?.Invoke(this);
         }

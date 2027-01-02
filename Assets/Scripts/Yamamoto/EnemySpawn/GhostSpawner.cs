@@ -29,14 +29,14 @@ namespace Yamamoto.EnemySpawn
 
         /// <param name="map">GhostSpawnPoint を子に持つマップ。</param>
         /// <param name="start">プレイヤーの開始地点。</param>
-        /// <param name="settings">難易度ごとの数。null なら使える地点すべてに出す（検証シーン用）。</param>
+        /// <param name="settings">地点の選び方。null なら使える地点すべてに出す（検証シーン用）。</param>
         public GhostSpawner(Transform map, Vector2 start, GameBalanceSettings balance, ComboManager combo,
             GhostSpawnSettings settings = null)
         {
             float startClear = settings ? Mathf.Max(balance.safeRadius, settings.startClear) : balance.safeRadius;
             var points = CollectPoints(map, start, startClear);
             if (settings)
-                points = Choose(points, settings.CountFor(balance.difficulty), settings.minSpacing);
+                points = Choose(points, balance.Current.ghosts, settings.minSpacing);
 
             // map の子に置くと通常敵として集められるので、外にまとめる。
             Transform root = null;
@@ -99,6 +99,25 @@ namespace Yamamoto.EnemySpawn
         {
             var lamp = Object.FindFirstObjectByType<CanteraController>(FindObjectsInactive.Include);
             if (lamp && !lamp.GetComponent<LampGhostView>()) lamp.gameObject.AddComponent<LampGhostView>();
+        }
+
+        /// <summary>カンテラに憑依した幽霊だけを、報酬なしで弾き消す。視界は憑依が外れたときに戻る。</summary>
+        public void Expel()
+        {
+            foreach (var ghost in _ghosts)
+            {
+                if (!ghost || !ghost.gameObject.activeSelf || !ghost.GetComponent<GhostControler>().IsChase) continue;
+                if (ghost.TryGetComponent<GhostVisual>(out var visual)) visual.PlayDeath();
+                ghost.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>残った幽霊をすべて、報酬なしで消す。</summary>
+        public void Clear()
+        {
+            foreach (var ghost in _ghosts)
+                if (ghost) Object.Destroy(ghost.gameObject);
+            _ghosts.Clear();
         }
 
         /// <summary>開始前と終了後は止める。憑依は解除しない。</summary>

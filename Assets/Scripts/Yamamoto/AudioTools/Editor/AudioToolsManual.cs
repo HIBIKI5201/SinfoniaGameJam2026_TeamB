@@ -80,8 +80,7 @@ namespace Yamamoto.AudioTools.Editor
         /// </summary>
         private void RefreshGroups()
         {
-            _groups = AssetDatabase.FindAssets("t:AudioGroup", new[] { AudioGroupDocument.Data.TrimEnd('/') })
-                .Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path, StringComparer.Ordinal)
+            _groups = AudioGroupDocument.FindPaths()
                 .Prepend(AssetDatabase.GUIDToAssetPath(SAMPLE_SE_GUID)).Distinct(StringComparer.Ordinal)
                 .Select(AssetDatabase.LoadAssetAtPath<AudioGroup>).Where(group => group != null).ToArray();
             _choices = new[] { "保存済みグループを選択" }.Concat(_groups.Select(group => group.name)).ToArray();

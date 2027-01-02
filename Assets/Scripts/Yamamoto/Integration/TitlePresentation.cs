@@ -144,8 +144,9 @@ namespace Yamamoto.Integration
                     TextAlignmentOptions.MidlineRight);
                 if (entry != null)
                 {
-                    Label(row, "Level", entry.Difficulty.ToString().ToUpperInvariant(), 48, 0, 140, 24, Ink);
+                    Label(row, "Level", entry.Difficulty.ToString().ToUpperInvariant(), 36, 0, 140, 22, Ink);
                     if (entry.IsClear) Stamp(row, 174);
+                    if (entry.IsBossSlain) Crown(row, 107);
                 }
                 if (i < 4) Rule(root, y - 36, 1);
             }
@@ -194,6 +195,14 @@ namespace Yamamoto.Integration
             Picture("Left", stamp, null, (line - width) / 2, 0, line, height).color = StampRed;
             Picture("Right", stamp, null, (width - line) / 2, 0, line, height).color = StampRed;
             Label(stamp, "Text", "CLEAR", 0, 0, width, 22, StampRed);
+        }
+
+        // ボスを討伐した記録の印。
+        private void Crown(Transform row, float x)
+        {
+            var crown = Rect("Boss crown", row, x, 0, 25, 21).gameObject.AddComponent<CrownIcon>();
+            crown.raycastTarget = false;
+            crown.color = new Color32(255, 205, 70, 255);
         }
 
         private void OnDestroy()

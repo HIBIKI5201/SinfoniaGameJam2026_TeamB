@@ -24,6 +24,12 @@ public class TimerUI : MonoBehaviour
     {
         if (!_view || !gameTimer || !contractManager || !SoulManager.Instance) return;
         int have = SoulManager.Instance.CurrentSoul;
+        var boss = BossEncounter.Current;
+        if (boss && boss.IsActive)
+        {
+            _view.ShowBoss(have, boss.Seconds);
+            return;
+        }
         int need = contractManager.ContractCost;
         _view.Show(new ContractHud.Values
         {

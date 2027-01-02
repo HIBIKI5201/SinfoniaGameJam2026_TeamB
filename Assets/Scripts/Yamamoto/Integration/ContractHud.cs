@@ -125,6 +125,21 @@ namespace Yamamoto.Integration
             if (_level) _level.Set(values.Have, values.Need);
         }
 
+        /// <summary>ボス戦の表示。刻限とノルマはなく、所持ソウルを上中央に出す。神の目の間だけ、経過時間を並べる。</summary>
+        public void ShowBoss(int have, float seconds)
+        {
+            _clockPlate.gameObject.SetActive(false);
+            _details.gameObject.SetActive(false);
+            _score.gameObject.SetActive(false);
+            _note.gameObject.SetActive(false);
+            if (_level) _level.Hide();
+            if (!_eye) _eye = FindFirstObjectByType<DivineEyeController>();
+            int time = Mathf.FloorToInt(seconds);
+            string tail = _eye && _eye.IsDivineEyeActive ? $"　経過：{time / 60:00}:{time % 60:00}" : "";
+            _souls.Show(have, 0, false, tail);
+            ((RectTransform)_souls.transform).anchoredPosition = new Vector2(0f, -HudPlate.Top);
+        }
+
         private static string StateText(int rest)
         {
             if (rest < 0) return $"あと {-rest:#,0}";

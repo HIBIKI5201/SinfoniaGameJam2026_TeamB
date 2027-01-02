@@ -65,7 +65,8 @@ namespace Yamamoto.Integration
         /// <summary>毎フレーム呼ぶ。</summary>
         /// <param name="need">並べて出すノルマ。0なら所持数だけを出す。</param>
         /// <param name="paying">奉納で数字が減る演出の間か。</param>
-        public void Show(int have, int need, bool paying = false)
+        /// <param name="tail">後ろに並べる文字。ボス戦の経過時間に使う。</param>
+        public void Show(int have, int need, bool paying = false, string tail = "")
         {
             if (_shown >= 0 && have != _shown && (_changed || paying))
             {
@@ -83,8 +84,8 @@ namespace Yamamoto.Integration
             Color color = Color.Lerp(canShoot ? Enough : Short, _flashColor, _flash);
 
             string title = need > 0 ? "所持：" : "所持ソウル：";
-            string quota = need > 0 ? $"　ノルマ：{need:#,0}" : "";
-            _plate.SetWidth(need > 0 ? WideWidth : Width);
+            string quota = need > 0 ? $"　ノルマ：{need:#,0}" : tail;
+            _plate.SetWidth(quota != "" ? WideWidth : Width);
             _plate.Text.text = $"{title}<color=#{ColorUtility.ToHtmlStringRGB(color)}>{have:#,0}</color>{quota}";
             // 光は数字だけに付ける。位置を合わせるため、ほかの文字も透明にして並べる。
             _glow.text = $"<alpha=#00>{title}<alpha=#FF>{have:#,0}<alpha=#00>{quota}";

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Yamamoto.EnemySpawn
 {
-    /// <summary>種別ごとの Prefab と出現の重み。重みはステージ全体の割合として使う。</summary>
+    /// <summary>種別ごとの Prefab。出現の割合は GameBalance の難易度ごとの設定で決める。</summary>
     [CreateAssetMenu(menuName = "Yamamoto/Enemy Spawn Settings")]
     public sealed class EnemySpawnSettings : ScriptableObject
     {
@@ -14,19 +14,19 @@ namespace Yamamoto.EnemySpawn
 
             [Tooltip("共通親 Prefab の Variant。HP・射撃などの能力はこの Prefab 側に持たせる")]
             public EnemyData prefab;
-
-            [Min(0f), Tooltip("出現の重み。0 で出さない。合計で割った割合になる")]
-            public float weight = 1f;
         }
 
         public List<Entry> entries = new List<Entry>
         {
-            new Entry { kind = EnemyKind.Mini, weight = 5f },
-            new Entry { kind = EnemyKind.Adult, weight = 3f },
-            new Entry { kind = EnemyKind.Crow, weight = 2f },
+            new Entry { kind = EnemyKind.AdultSkeleton },
+            new Entry { kind = EnemyKind.ChildSkeleton },
+            new Entry { kind = EnemyKind.Crow },
         };
 
         [Min(0f), Tooltip("これより近い出現地点は重複とみなし、後のほうを使わない")]
         public float minSpacing = 0.5f;
+
+        [Tooltip("神の目を開いても見えない遠くの敵の、動きと物理を休ませる")]
+        public bool sleepFarEnemies;
     }
 }

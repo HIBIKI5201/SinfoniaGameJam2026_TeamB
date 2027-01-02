@@ -84,6 +84,13 @@ namespace Yamamoto.AudioTools.Editor
 
             if (_action == GroupAction.None)
             {
+                if (doc.OutsideData)
+                {
+                    GUILayout.Label("専用Dataの外にあるグループです。音量などの設定だけを変更できます。", EditorStyles.wordWrappedMiniLabel);
+                    if (GUILayout.Button("複製")) BeginGroupAction(doc, GroupAction.Copy);
+                    return false;
+                }
+
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (GUILayout.Button("名前変更")) BeginGroupAction(doc, GroupAction.Rename);
@@ -141,7 +148,7 @@ namespace Yamamoto.AudioTools.Editor
         /// <summary> Assetへの変更を行わず、選択した操作の結果をセッションに保持する。 </summary>
         internal bool ApplyGroupAction(AudioGroupDocument doc, string name)
         {
-            if (doc.DeletePending) return false;
+            if (doc.DeletePending || (doc.OutsideData && _action != GroupAction.Copy)) return false;
             switch (_action)
             {
                 case GroupAction.Rename:

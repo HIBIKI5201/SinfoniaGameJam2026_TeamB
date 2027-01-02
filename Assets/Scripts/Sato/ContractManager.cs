@@ -78,11 +78,11 @@ public class ContractManager : MonoBehaviour
         Debug.Log("契約成功回数：" + CompletedContractCount);
         Debug.Log("契約後の魂：" + soulManager.CurrentSoul);
 
-        // 3回成功したらゲームクリア
+        // 必要な回数を払い終えたら、ボス戦かゲームクリアへ進む
         if (Remaining == 0)
         {
-            Debug.Log("全契約成功！GAME CLEAR！");
-            gameManager.EndGame(true);
+            Debug.Log("全契約成功！");
+            gameManager.FinishContracts();
         }
     }
 }

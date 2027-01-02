@@ -10,7 +10,7 @@ namespace Yamamoto.Integration
     internal static class CanteraFonts
     {
         // うつくし明朝体では、登録はあるのに絵が空で、何も表示されない文字。
-        private const string BlankCharacters = "©®²·äé";
+        private const string BlankCharacters = "©®²·áäéö–—€";
 
         private static TMP_FontAsset body;
 

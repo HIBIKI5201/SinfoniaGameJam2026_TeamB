@@ -14,6 +14,8 @@ namespace Yamamoto.Player
 
         public float OptionVisibility { get; private set; }
         public float RingOpacity { get; private set; }
+        /// <summary>輪の現れ具合。0で見えず、1で出そろう。明滅は含まない。</summary>
+        public float Visibility => _visibility;
         public float Pulse { get; private set; }
 
         public CanteraAura(Transform camera, CanteraIndicatorSettings settings, bool gravity = false)

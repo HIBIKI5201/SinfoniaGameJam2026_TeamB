@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Audio;
 
-public sealed class AdultsSettings : ScriptableObject
+public sealed class AdultSkeletonSettings : ScriptableObject
 {
     [Range(0f, 1f), Tooltip("安全圏外の敵のうちCrowに変更する割合。0で無効")]
     public float ratio = 0.6f;

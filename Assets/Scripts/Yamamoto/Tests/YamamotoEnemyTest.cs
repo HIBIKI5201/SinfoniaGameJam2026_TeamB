@@ -9,7 +9,7 @@ using Yamamoto.Player;
 namespace Yamamoto.Tests
 {
     /// <summary>
-    /// 敵3体（ミニ・大人・カラス）の見比べ専用。再生するだけで始まり、Rで何度でもやり直せる。
+    /// 敵3体（子供スケルトン・大人スケルトン・カラス）の見比べ専用。再生するだけで始まり、Rで何度でもやり直せる。
     /// 敵の能力は Samples の Prefab のまま使い、ここでは数値を上書きしない。本編には置かない。
     /// </summary>
     [DefaultExecutionOrder(-50)]

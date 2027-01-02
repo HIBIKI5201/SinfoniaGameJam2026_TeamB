@@ -15,19 +15,31 @@ MonoBehaviour:
   difficulty: 1
   size: 3
   easy:
-    startSouls: 1500
-    quota: 750
+    startSouls: 500
+    quota: 600
     enemyReward: 75
     chestReward: 300
     speed: 0.75
     scoreRate: 0.5
-    lives: 3
-    maxLives: 3
+    lives: 5
+    maxLives: 5
     interval: 60
     contracts: 3
+    carry: 0.9
+    adultSkeleton: 80
+    childSkeleton: 20
+    crow: 0
+    ghosts: 2
+    hitProtectionRate: 1.5
+    recoveryProtectionRate: 1.5
+    miasmaGraceRate: 1.5
+    bossHealthRate: 0.75
+    bossPartHealthRate: 0.75
+    bossRestRate: 1.5
+    limitsBossActions: 1
   normal:
-    startSouls: 1000
-    quota: 1000
+    startSouls: 600
+    quota: 900
     enemyReward: 50
     chestReward: 200
     speed: 1
@@ -36,6 +48,18 @@ MonoBehaviour:
     maxLives: 3
     interval: 60
     contracts: 3
+    carry: 0.8
+    adultSkeleton: 50
+    childSkeleton: 30
+    crow: 20
+    ghosts: 4
+    hitProtectionRate: 1
+    recoveryProtectionRate: 1
+    miasmaGraceRate: 1
+    bossHealthRate: 1
+    bossPartHealthRate: 1
+    bossRestRate: 1
+    limitsBossActions: 0
   hard:
     startSouls: 750
     quota: 1250
@@ -43,11 +67,22 @@ MonoBehaviour:
     chestReward: 150
     speed: 1.25
     scoreRate: 1.5
-    lives: 3
+    lives: 2
     maxLives: 3
     interval: 60
     contracts: 3
-  carry: 0.8
+    carry: 0.6
+    adultSkeleton: 40
+    childSkeleton: 35
+    crow: 25
+    ghosts: 6
+    hitProtectionRate: 1
+    recoveryProtectionRate: 1
+    miasmaGraceRate: 1
+    bossHealthRate: 1.25
+    bossPartHealthRate: 1.25
+    bossRestRate: 0.7
+    limitsBossActions: 0
   respawn: 2
   safeRadius: 3
   enemyDrops: 5

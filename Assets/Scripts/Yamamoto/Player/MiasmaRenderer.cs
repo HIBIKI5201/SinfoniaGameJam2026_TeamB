@@ -16,6 +16,12 @@ namespace Yamamoto.Player
         public CanteraIndicatorSettings Indicator => _indicator;
         public Vector4 Warning { get; private set; }
         internal Vector3 DebugLines { get; set; }
+        /// <summary>カンテラの金の輪の現れ具合（0〜1）。明滅は含まない。</summary>
+        internal float RingVisibility => _aura != null ? _aura.Visibility : 0f;
+        /// <summary>灯のまわりの表示を出しているか。カンテラの後ろの円も、これを見て輪や矢印と一緒に出入りする。</summary>
+        internal bool LampShown => _lampDrawn && (_detector.Running || KeepLamp);
+        /// <summary>場外の判定が止まっていても、灯のまわりの表示だけを残す。奉納の演出で使い、終わったらfalseに戻す。</summary>
+        internal bool KeepLamp { get; set; }
         /// <summary>設定がOFFでも進路のキーを出す。進路の練習中だけ使い、設定の保存値は変えない。</summary>
         internal bool ForceRouteKeys { get; set; }
 
@@ -34,8 +40,11 @@ namespace Yamamoto.Player
         private BoxCollider2D _player;
         private PlayerDamageVfx _damage;
         private PlayerMovementInput _controls;
-        private float _confirmed, _blink, _flow, _edgeFlow, _emission;
+        private float _confirmed, _blink, _flow, _edgeFlow, _ghostFlow, _emission;
         private uint _sequence;
+        private bool _lampDrawn; // 最後に描いたとき、輪と矢印を出していたか
+        // 灯のまわりの表示だけを残すときに消す、シェーダーの値
+        private static readonly string[] AreaParts = { "_EdgeOpacity", "_EdgeFog", "_GhostFog", "_Warning", "_Plan", "_Damage", "_Hero" };
 
         private void Awake()
         {
@@ -135,7 +144,7 @@ namespace Yamamoto.Player
         {
             if (_panel != null) _panel.enabled = false;
             ClearLights();
-            _blink = _confirmed = _flow = _edgeFlow = 0;
+            _blink = _confirmed = _flow = _edgeFlow = _ghostFlow = 0;
             _sequence = 0;
             _aura?.Clear();
             _outer?.Clear();
@@ -238,10 +247,30 @@ namespace Yamamoto.Player
             SetTint("_EdgeFog", _mist.edgeFogColor, _mist.edgeFogWidth);
         }
 
+        // 憑依中は、判定に使った枠の外側の全体を、画面の端ほど濃い瘴気で覆う。枠の大きさは _Area と共通。
+        private void DrawGhostFog(float dt, bool shrunk)
+        {
+            if (!shrunk)
+            {
+                _material.SetVector("_GhostFog", Vector4.zero);
+                return;
+            }
+            _ghostFlow += dt * _mist.ghostSpeed;
+            float zoom = _view.Zoom;
+            float rate = Mathf.Lerp(1f, _mist.ghostEyeRate, Mathf.InverseLerp(1f, _eye.Settings.zoomFactor, zoom));
+            // 画面の端は、枠の中心から見て「枠の大きさの何倍」の所にあるか。神の目では遠くなる。
+            float edge = zoom / SafeAreaProvider.GhostScale;
+            _material.SetVector("_GhostFog", new Vector4(_mist.ghostInner * rate, _mist.ghostOuter * rate,
+                Mathf.Max(0.01f, edge - 1f), _ghostFlow));
+            SetTint("_GhostMist", _mist.ghostMist, 1f);
+        }
+
         private void LateUpdate()
         {
-            if (!_detector.Running || _eye == null || _lamp == null || !_lamp.IsInitialized)
+            bool watching = _detector.Running;
+            if ((!watching && !KeepLamp) || _eye == null || _lamp == null || !_lamp.IsInitialized)
             {
+                _lampDrawn = false;
                 if (_panel.enabled) ClearEffects();
                 return;
             }
@@ -256,8 +285,22 @@ namespace Yamamoto.Player
             _flow += dt * _mist.flow;
             float size = _view.CurrentOrthographicSize;
             _panel.transform.localScale = new Vector3(size * CameraController.GameAspect, size, 1);
+            DrawLamp(size, active, dt);
+            if (watching) DrawArea(frame, size, dt);
+            else HideArea();
+            _material.SetVector("_DebugLines", DebugLines);
+            _confirmed = Mathf.Max(0, _confirmed - dt);
+            _blink = Mathf.Max(0, _blink - dt);
+        }
+
+        // 灯のまわりの輪と矢印。
+        private void DrawLamp(float size, bool active, float dt)
+        {
             bool showRoute = Shows(PlayerAbility.Route);
-            _aura.Tick(_lamp.transform.position, size / 540f, showRoute && _eye.DirectionReady, dt);
+            _lampDrawn = showRoute;
+            // 演出で残している間は、進路の待ち時間の途中でも金の輪を見せる。
+            bool ready = _eye.DirectionReady || !_detector.Running;
+            _aura.Tick(_lamp.transform.position, size / 540f, showRoute && ready, dt);
             _material.SetVector("_Options", new Vector4(_indicator.optionSize,
                 _indicator.optionOpacity * _aura.OptionVisibility, _indicator.auraRadius, _indicator.auraWidth));
             SetTint("_Halo", _indicator.auraColor, _aura.RingOpacity);
@@ -265,6 +308,22 @@ namespace Yamamoto.Player
             _outer.Tick(_lamp.transform.position, size / 540f, Shows(PlayerAbility.Gravity) && _eye.GravityReady, dt);
             SetTint("_Violet", _indicator.gravityColor, _outer.RingOpacity);
             _material.SetVector("_Outer", new Vector4(_indicator.gravityRadius, _indicator.gravityWidth, _outer.Pulse, 0));
+            var axes = _view.ScreenAxes;
+            // 選んだ進路があれば、今見ている地形に対してその通路を示す。
+            Vector2 route = _eye.PlannedRoute;
+            Vector2 dir = route != Vector2.zero ? route : _lamp.MoveDirection;
+            _material.SetVector("_Arrow", new Vector4(Vector2.Dot(dir, axes.RightDirection),
+                Vector2.Dot(dir, axes.UpDirection), _indicator.offset, active ? _indicator.enlargedSize : _indicator.size));
+            _material.SetVector("_Pulse", new Vector4(_confirmed / Mathf.Max(0.001f, _indicator.flashSeconds),
+                _blink / Mathf.Max(0.001f, _indicator.lampSeconds), _mist.warningOpacity, _mist.glow));
+            // 色は灯の明滅にも使うので、隠すときは矢印の濃さだけを0にする。
+            float arrowOpacity = active ? _indicator.enlargedOpacity : _indicator.opacity;
+            SetTint("_Gold", _indicator.gold, showRoute ? arrowOpacity : 0f);
+        }
+
+        // 瘴気の境界と警告、重力の予約、進路と重力を変えた合図、被弾の光。判定の枠とシスターの位置を使う。
+        private void DrawArea(ActivityFrame frame, float size, float dt)
+        {
             float scale = 270f / size;
             var area = frame.Current;
             Vector2 previous = Axis(area.RotationAngle - frame.Previous.RotationAngle);
@@ -273,11 +332,9 @@ namespace Yamamoto.Player
             // 判定に使った枠が通常視野より小さい＝幽霊が憑依中。
             bool shrunk = area.Height < _view.NormalArea.Height - 0.01f;
             DrawEdgeFog(area, dt, shrunk);
+            DrawGhostFog(dt, shrunk);
             var axes = _view.ScreenAxes;
-            var dir = _lamp.MoveDirection;
-            // 金は選んだ通路、紫は重力の向き。どちらも今見ている地形に対して示す。
-            Vector2 route = _eye.PlannedRoute;
-            if (route != Vector2.zero) dir = route;
+            // 紫は予約した重力の向き。金の矢印と同じく、今見ている地形に対して示す。
             Vector2 down = Quaternion.Euler(0, 0, 90f * _eye.PlannedTurns) * Vector2.down;
             Vector2 delta = _detector.PlayerCenter - (Vector2)_view.transform.position;
             Vector2 hero = new Vector2(Vector2.Dot(delta, axes.RightDirection), Vector2.Dot(delta, axes.UpDirection));
@@ -300,22 +357,25 @@ namespace Yamamoto.Player
             _material.SetVector("_Area", new Vector4(area.Width * scale, area.Height * scale, _view.Zoom > 1 || shrunk ? 1 : 0, _flow));
             _material.SetVector("_Angles", new Vector4(previous.x, previous.y, target.x, target.y));
             _material.SetVector("_Warning", Warning);
-            _material.SetVector("_Arrow", new Vector4(Vector2.Dot(dir, axes.RightDirection),
-                Vector2.Dot(dir, axes.UpDirection), _indicator.offset, active ? _indicator.enlargedSize : _indicator.size));
-            _material.SetVector("_Pulse", new Vector4(_confirmed / Mathf.Max(0.001f, _indicator.flashSeconds),
-                _blink / Mathf.Max(0.001f, _indicator.lampSeconds), _mist.warningOpacity, _mist.glow));
-            _material.SetVector("_DebugLines", DebugLines);
             SetTint("_Mist", _mist.mist, _mist.darkness);
             SetTint("_Border", _mist.edge, _mist.thickness);
             SetTint("_Red", _mist.warning, 2 * _mist.warningFraction);
-            // 色は灯の明滅にも使うので、隠すときは矢印の濃さだけを0にする。
-            float arrowOpacity = active ? _indicator.enlargedOpacity : _indicator.opacity;
-            SetTint("_Gold", _indicator.gold, showRoute ? arrowOpacity : 0f);
-            _confirmed = Mathf.Max(0, _confirmed - dt);
-            _blink = Mathf.Max(0, _blink - dt);
         }
 
-        private void OnDisable() => ClearEffects();
+        // 判定が止まっている間は枠が古いままなので、灯のまわり以外は出さない。
+        private void HideArea()
+        {
+            Warning = Vector4.zero;
+            _directions.Clear(_eye.DirectionChanges);
+            foreach (string part in AreaParts) _material.SetVector(part, Vector4.zero);
+            _material.SetVector("_Area", new Vector4(960f, 540f, 0f, _flow)); // 3つめの0で境界線を消す
+        }
+
+        private void OnDisable()
+        {
+            _lampDrawn = false;
+            ClearEffects();
+        }
 
         private void OnDestroy()
         {

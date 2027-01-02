@@ -194,7 +194,7 @@ namespace Yamamoto.Trial
             _life.Configure(_balance.Current.lives, _balance.Current.maxLives);
             _score.Configure(_balance.Current.scoreRate);
             _timer.Configure(Stage.contractSeconds, 1);
-            _contracts.Configure(Stage.quota, _balance.carry, _life, _spawner);
+            _contracts.Configure(Stage.quota, _balance.Current.carry, _life, _spawner);
             Contract.Begin(Stage.quota, Stage.contractSeconds, practice ? null : _timer);
             _combo.MissCombo();
             _shooter.ResetShooting();
@@ -223,6 +223,7 @@ namespace Yamamoto.Trial
         private void StopPlay()
         {
             Talking = _stopped = false;
+            Emotion.EmotionIcon.ClearAll();
             _eye.Paused = false;
             CloseEye();
             _game.ReturnToTitle();

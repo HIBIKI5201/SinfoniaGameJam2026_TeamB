@@ -32,6 +32,8 @@ namespace Yamamoto.Player
         internal float MaxKnockbackSpeed => _maxKnockbackSpeed;
         internal float Lift => _lift;
         internal float InputLock => _inputLock;
+        /// <summary>被弾後の無敵の倍率。本編で難易度ごとに変え、開始前に渡す。</summary>
+        internal float HitProtectionRate { get; set; } = 1f;
 
         public bool Playing { get; private set; }
         public PlayerDamageReceiver Receiver { get; private set; }
@@ -69,7 +71,7 @@ namespace Yamamoto.Player
             _takeLife = takeLife;
             Playing = true;
             LastImpulse = Vector2.zero;
-            Receiver.BeginPlay(Accept, _hitProtection);
+            Receiver.BeginPlay(Accept, _hitProtection * HitProtectionRate);
             Receiver.ProtectFor(_startProtection);
             SetProtected(Receiver.IsInvincible);
             LivesChanged(lives);

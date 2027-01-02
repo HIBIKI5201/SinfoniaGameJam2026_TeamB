@@ -29,6 +29,7 @@ namespace Yamamoto.Integration
         private PlayerShooter _player;
         private ComboManager _combo;
         private PlayerDamageController _damage;
+        private BossEncounter _boss;
         public bool Ready { get; private set; }
         public int Excluded => _population?.Excluded ?? 0;
         public int Respawned => _population?.Respawned ?? 0;
@@ -57,7 +58,7 @@ namespace Yamamoto.Integration
             _score.Configure(profile.scoreRate);
             _life.Configure(profile.lives, profile.maxLives);
             _timer.Configure(profile.interval, profile.contracts);
-            _contracts.Configure(profile.quota, _settings.carry, _life, _spawner);
+            _contracts.Configure(profile.quota, profile.carry, _life, _spawner);
             _map.SetHalfSize((int)_settings.size);
             var start = Time.realtimeSinceStartupAsDouble;
             _map.Generate();
@@ -92,13 +93,21 @@ namespace Yamamoto.Integration
             _spawner.gameObject.SetActive(true);
             _spawner.Configure(_settings, _lamp.transform);
             _player.Bind(_souls, _camera.GetComponent<Camera>(), _lamp);
-            _player.GetComponent<PlayerGameFlowConnector>().Bind(_game, _life, _camera.GetComponent<MiasmaDetector>());
+            var miasma = _camera.GetComponent<MiasmaDetector>();
+            _damage.HitProtectionRate = profile.hitProtectionRate;
+            _player.GetComponent<PlayerRecovery>().ProtectionRate = profile.recoveryProtectionRate;
+            miasma.GraceRate = profile.miasmaGraceRate;
+            _player.GetComponent<PlayerGameFlowConnector>().Bind(_game, _life, miasma);
             _hud.Bind(_player.GetComponent<DivineEyeController>(), _player.GetComponent<PlayerLastStand>());
             _game.OnStateChanged += SetState;
             _contracts.Paid += OnPaid;
 #if UNITY_EDITOR
             _player.Fired += TrackShot;
 #endif
+            var outer = OuterMap.Build((int)_settings.size); // 見えるだけの外周。本編の配置が全部済んでから作る
+            _boss = gameObject.AddComponent<BossEncounter>();
+            _boss.Bind(_game, _contracts, _life, _score, _settings, _map, outer, _population, _player, _lamp, _camera);
+            SisterVoice.Create(_game, _life, _player, _lamp, _camera);
             Ready = true;
             _countdown.Begin();
         }
@@ -114,6 +123,7 @@ namespace Yamamoto.Integration
                 return;
             }
             if (!Ready || _game.CurrentState != GameState.Playing || Time.deltaTime <= 0) return;
+            if (_boss.InDrama) return; // 演出の間は、自然回復も止める
             _souls.Recover(Time.deltaTime, _settings.recoveryLimit, _settings.recoveryPeriod);
             if (_settings.scrollAcceleration > 0)
                 _lamp.SetMoveSpeed(Mathf.Min(_settings.scrollLimit, _lamp.MoveSpeed + _settings.scrollAcceleration * Time.deltaTime));
